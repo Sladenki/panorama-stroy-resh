@@ -76,6 +76,8 @@ export function PanoramaWorkspace({
   const [photosOpen, setPhotosOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
+  const captureIdRef = useRef(capture?.id || "");
+  captureIdRef.current = capture?.id || "";
   const previewForRef = useRef(previewFor);
   previewForRef.current = previewFor;
   const [status, setStatus] = useState("Перетаскивайте панораму, чтобы осмотреться");
@@ -120,13 +122,23 @@ export function PanoramaWorkspace({
     if (!current) return;
     const token = `${room?.id}:${current.id}:${syncKey}`;
     if (loadedPoint.current === token) return;
+    const cloned = structuredClone(current.annotations || []);
+    const activeCapture = current.captures.some((item) => item.id === captureId) ? captureId : current.captures.at(-1)?.id || "";
+    let stamped = false;
+    cloned.forEach((item) => {
+      if (!item.captureId && activeCapture) {
+        item.captureId = activeCapture;
+        stamped = true;
+      }
+    });
     loadedPoint.current = token;
-    annRef.current = structuredClone(current.annotations || []);
+    annRef.current = cloned;
     setSelectedId(null);
     setAnnVersion((value) => value + 1);
     if (!current.captures.some((item) => item.id === captureId)) {
       setCaptureId(current.captures.at(-1)?.id || "");
     }
+    if (stamped) commitAnnotations(cloned);
   }, [room, pointId, syncKey, captureId]);
 
   useEffect(() => {
@@ -258,7 +270,8 @@ export function PanoramaWorkspace({
     const paint = () => {
       const live = liveRef.current;
       const draw = drawRef.current;
-      renderOverlay(lines, preview, markers, annRef.current, projectPoint, draw.step === 1 && draw.a && draw.b ? {
+      const forDate = annRef.current.filter((item) => !item.captureId || item.captureId === captureIdRef.current);
+      renderOverlay(lines, preview, markers, forDate, projectPoint, draw.step === 1 && draw.a && draw.b ? {
         kind: live.tool === "callout" ? "callout" : "dimension",
         a: { x: draw.a.x, y: draw.a.y, z: draw.a.z },
         b: { x: draw.b.x, y: draw.b.y, z: draw.b.z },
@@ -504,6 +517,7 @@ export function PanoramaWorkspace({
         id: crypto.randomUUID(),
         type: popover.kind,
         layer,
+        captureId: captureIdRef.current,
         text,
         p1: { x: draw.a.x, y: draw.a.y, z: draw.a.z },
       };
@@ -534,6 +548,7 @@ export function PanoramaWorkspace({
       id: crypto.randomUUID(),
       type: "hotspot",
       layer,
+      captureId: captureIdRef.current,
       text: hotspot.text.trim(),
       desc: hotspot.desc.trim(),
       mediaType: hotspot.mediaType,
@@ -604,6 +619,7 @@ export function PanoramaWorkspace({
   const floorRooms = project.rooms.filter((item) => item.floorId === floor?.id);
   const selected = annRef.current.find((item) => item.id === selectedId) || null;
   const annotations = annRef.current;
+  const shown = annotations.filter((item) => !item.captureId || item.captureId === capture?.id);
 
   function nudge(para: number, perp: number) {
     const item = annRef.current.find((entry) => entry.id === selectedId);
@@ -690,7 +706,7 @@ export function PanoramaWorkspace({
               <div key={id} className={styles.layerRow}>
                 <button type="button" onClick={() => setLayer(id)}>
                   <i style={{ background: LAYER_META[id].color }} />
-                  {LAYER_META[id].short}
+                  {LAYER_META[id].name}
                   {layer === id ? " · слой записи" : ""}
                 </button>
                 <button type="button" onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))} aria-label="Видимость">
@@ -832,11 +848,11 @@ export function PanoramaWorkspace({
           <aside className={styles.elements}>
             <header>
               <strong>Элементы</strong>
-              <span>{annotations.length}</span>
+              <span>{shown.length}</span>
             </header>
             <div className={styles.list}>
-              {annotations.length === 0 && <p className={styles.empty}>Пока пусто</p>}
-              {annotations.map((item) => (
+              {shown.length === 0 && <p className={styles.empty}>На этой съёмке пока пусто</p>}
+              {shown.map((item) => (
                 <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
                   <i style={{ background: LAYER_META[item.layer].color }} />
                   <span>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</span>

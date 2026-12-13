@@ -18,6 +18,7 @@ export type Annotation = {
   desc?: string;
   mediaUrl?: string;
   targetScene?: string;
+  captureId?: string;
 };
 
 export type Capture = {
