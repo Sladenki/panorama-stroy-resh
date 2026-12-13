@@ -94,7 +94,7 @@
 .io { display: grid; gap: 6px; margin-top: 12px; }
 .io button, .io label { border-color: var(--line); justify-content: center; cursor: pointer; }
 
-.stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; }
+.stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; container-type: inline-size; }
 .mount, .overlay, .markers { position: absolute; inset: 0; }
 .overlay, .markers { pointer-events: none; z-index: 2; }
 .mount { z-index: 0; overflow: hidden; }
@@ -327,6 +327,19 @@
 .gallery img, .modal img, .modal video { width: 100%; border-radius: 6px; }
 .toast { position: fixed; right: 16px; bottom: 16px; z-index: 9; background: var(--brand); color: white; padding: 10px 12px; border-radius: 6px; max-width: 320px; }
 .photoFab { position: fixed; right: 16px; bottom: 16px; z-index: 5; background: var(--action); border: 0; border-radius: 4px; min-height: 36px; padding: 0 12px; font-weight: 700; }
+
+@container (max-width: 720px) {
+  .points, .dates {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .points { top: 8px; }
+  .dates { top: 54px; }
+}
 
 @media (max-width: 960px) {
   .body { flex-direction: column; }
