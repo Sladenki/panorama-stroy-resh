@@ -43,15 +43,17 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     fetchPublishedCatalog()
       .then(({ index: site, projects: files }) => {
+        const publishedFiles = files.filter((item) => item.id !== "study" && item.status !== "demo");
         setIndex(site);
-        setPublished(files);
+        setPublished(publishedFiles);
         const draft = readDraft();
-        if (draft?.projects?.length) {
-          setProjects(draft.projects);
-          originRef.current = draft.publicOrigin || site.publicOrigin || "";
+        const draftProjects = draft?.projects?.filter((item) => item.id !== "study" && item.status !== "demo");
+        if (draftProjects?.length) {
+          setProjects(draftProjects);
+          originRef.current = draft?.publicOrigin || site.publicOrigin || "";
           setDirty(true);
         } else {
-          setProjects(files);
+          setProjects(publishedFiles);
           originRef.current = site.publicOrigin || "";
         }
         setOriginState(originRef.current);

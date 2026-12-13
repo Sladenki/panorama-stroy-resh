@@ -57,7 +57,6 @@ npm run build
 
 - `data/index.json` — список объектов и подпись сотрудника
 - `data/spaces/zaostrovye.json` — дом, помещения, точки, съёмки, разметка
-- `data/spaces/study.json` — учебный стенд с примерной разметкой
 - `panoramas/zaostrovye/` — исходные панорамы без пережатия
 - `plans/` — планы этажей
 - `documents/` — PDF планов и пример паспорта

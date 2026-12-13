@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
 import { LAYER_META } from "@/lib/types";
@@ -73,6 +74,7 @@ export function PanoramaWorkspace({
   const [addingPin, setAddingPin] = useState(false);
   const [planLarge, setPlanLarge] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
   const previewForRef = useRef(previewFor);
   previewForRef.current = previewFor;
@@ -185,16 +187,22 @@ export function PanoramaWorkspace({
     let startLat = 0;
     let space = false;
 
-    const resize = () => {
+    const fit = () => {
       const width = mount.clientWidth || 1;
       const height = mount.clientHeight || 1;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      const svg = lines.ownerSVGElement;
+      if (svg) {
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        svg.setAttribute("width", String(width));
+        svg.setAttribute("height", String(height));
+      }
     };
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(fit);
     observer.observe(mount);
-    resize();
+    fit();
 
     const hit = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -220,11 +228,18 @@ export function PanoramaWorkspace({
 
     const projectPoint = (point: { x: number; y: number; z: number }) => {
       const vector = new THREE.Vector3(point.x, point.y, point.z);
+      const direction = new THREE.Vector3();
+      camera.getWorldDirection(direction);
+      if (vector.clone().normalize().dot(direction) <= 0.05) {
+        return { x: 0, y: 0, visible: false };
+      }
+      const width = mount.clientWidth || 1;
+      const height = mount.clientHeight || 1;
       vector.project(camera);
       return {
-        x: (vector.x * 0.5 + 0.5) * mount.clientWidth,
-        y: (-vector.y * 0.5 + 0.5) * mount.clientHeight,
-        visible: vector.z < 1,
+        x: (vector.x * 0.5 + 0.5) * width,
+        y: (-vector.y * 0.5 + 0.5) * height,
+        visible: true,
       };
     };
 
@@ -379,6 +394,7 @@ export function PanoramaWorkspace({
         setPopover(null);
         setHotspotOpen(false);
         setMedia(null);
+        setPendingDelete(null);
         setSelectedId(null);
       }
       if (liveRef.current.mode !== "editor") return;
@@ -388,9 +404,8 @@ export function PanoramaWorkspace({
       if (event.code === "KeyT") setTool("label");
       if (event.code === "KeyH") setTool("hotspot");
       if ((event.key === "Delete" || event.key === "Backspace") && liveRef.current.selectedId) {
-        annRef.current = annRef.current.filter((item) => item.id !== liveRef.current.selectedId);
-        setSelectedId(null);
-        commitAnnotations();
+        event.preventDefault();
+        setPendingDelete(liveRef.current.selectedId);
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -586,6 +601,16 @@ export function PanoramaWorkspace({
     commitAnnotations();
   }
 
+  function confirmDelete() {
+    if (!pendingDelete) return;
+    annRef.current = annRef.current.filter((item) => item.id !== pendingDelete);
+    setSelectedId((current) => (current === pendingDelete ? null : current));
+    setPendingDelete(null);
+    commitAnnotations();
+  }
+
+  const deleteTarget = annotations.find((item) => item.id === pendingDelete) || null;
+
   function openRoom(id: string) {
     if (id === room?.id) return;
     commitAnnotations();
@@ -605,8 +630,8 @@ export function PanoramaWorkspace({
         </a>
         {mode === "editor" ? (
           <nav className={styles.modes}>
-            <a href={`/admin/object/${project.id}/`}>Объекты</a>
-            <a href={`/admin/object/${project.id}/`}>Помещения</a>
+            <Link href="/admin/">Объекты</Link>
+            <Link href={`/admin/object/?id=${project.id}`}>Помещения</Link>
             <span className={styles.modeOn}>Инженер ПТО</span>
             <a href={`/space/${room?.id || ""}/`}>Глазами заказчика</a>
           </nav>
@@ -785,25 +810,22 @@ export function PanoramaWorkspace({
         {mode === "editor" && (
           <aside className={styles.elements}>
             <header>
-              <strong>Элементы комнаты</strong>
+              <strong>Элементы</strong>
               <span>{annotations.length}</span>
             </header>
             <div className={styles.list}>
-              {annotations.length === 0 && <p className={styles.empty}>Пока нет размеров и выносок. Инструменты D, A, T и H.</p>}
+              {annotations.length === 0 && <p className={styles.empty}>Пока пусто</p>}
               {annotations.map((item) => (
-                <article key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
+                <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
                   <i style={{ background: LAYER_META[item.layer].color }} />
-                  <div>
-                    <strong>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</strong>
-                    <small>{LAYER_META[item.layer].short} · {item.type === "dimension" ? "Размер" : item.type === "callout" ? "Выноска" : item.type === "label" ? "Надпись" : "Точка"}</small>
-                  </div>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); annRef.current = annRef.current.filter((entry) => entry.id !== item.id); setSelectedId(null); commitAnnotations(); }}>×</button>
-                </article>
+                  <span>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</span>
+                  <button type="button" aria-label="Удалить" onClick={(event) => { event.stopPropagation(); setPendingDelete(item.id); }}>×</button>
+                </div>
               ))}
             </div>
             {selected?.type === "dimension" && (
               <div className={styles.nudge}>
-                <span>Сдвиг текста</span>
+                <span>Текст</span>
                 <div>
                   <button type="button" onClick={() => nudge(-14, 0)}>←</button>
                   <button type="button" onClick={() => nudge(14, 0)}>→</button>
@@ -812,10 +834,7 @@ export function PanoramaWorkspace({
                 </div>
               </div>
             )}
-            <footer>
-              <button type="button" onClick={() => { annRef.current = []; setSelectedId(null); commitAnnotations(); }}>Очистить</button>
-              {(room?.images.length || 0) > 0 && <button type="button" onClick={() => setPhotosOpen(true)}>Фото</button>}
-            </footer>
+            {(room?.images.length || 0) > 0 && <button type="button" className={styles.quietBtn} onClick={() => setPhotosOpen(true)}>Фото</button>}
           </aside>
         )}
         {mode === "viewer" && !!room?.images.length && (
@@ -824,86 +843,133 @@ export function PanoramaWorkspace({
       </div>
 
       {popover && (
-        <form className={styles.popover} style={{ left: Math.min(popover.x, window.innerWidth - 320), top: Math.min(popover.y, window.innerHeight - 180) }} onSubmit={(event) => { event.preventDefault(); confirmPopover(); }}>
-          <strong>{popover.kind === "dimension" ? "Размер, мм" : popover.kind === "callout" ? "Текст выноски" : "Надпись"}</strong>
-          <input autoFocus value={popover.value} onChange={(event) => setPopover({ ...popover, value: event.target.value })} />
+        <form
+          className={styles.popover}
+          style={{ left: Math.min(popover.x, window.innerWidth - 300), top: Math.min(popover.y, window.innerHeight - 240) }}
+          onSubmit={(event) => { event.preventDefault(); confirmPopover(); }}
+        >
+          <header>
+            <strong>{popover.kind === "dimension" ? "Размер" : popover.kind === "callout" ? "Выноска" : "Надпись"}</strong>
+            <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => { setPopover(null); drawRef.current = { step: 0, a: null, b: null }; }}>×</button>
+          </header>
+          <label>
+            <span>{popover.kind === "dimension" ? "Значение, мм" : "Текст"}</span>
+            <input autoFocus value={popover.value} onChange={(event) => setPopover({ ...popover, value: event.target.value })} />
+          </label>
           {popover.kind === "dimension" && (
             <div className={styles.presets}>
               {["300", "400", "1975", "3069"].map((value) => (
-                <button key={value} type="button" onClick={() => setPopover({ ...popover, value })}>{value}</button>
+                <button key={value} type="button" className={popover.value === value ? styles.presetOn : styles.preset} onClick={() => setPopover({ ...popover, value })}>{value}</button>
               ))}
             </div>
           )}
-          <div>
-            <button type="button" onClick={() => { setPopover(null); drawRef.current = { step: 0, a: null, b: null }; }}>Отмена</button>
-            <button type="submit" className={styles.primary}>Сохранить</button>
-          </div>
+          <footer>
+            <button type="button" className={styles.btnGhost} onClick={() => { setPopover(null); drawRef.current = { step: 0, a: null, b: null }; }}>Отмена</button>
+            <button type="submit" className={styles.btnPrimary}>Сохранить</button>
+          </footer>
         </form>
       )}
 
       {hotspotOpen && (
         <div className={styles.modal}>
-          <form onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
-            <h2>Горячая кнопка</h2>
-            <div className={styles.mediaTypes}>
-              {(["photo", "video", "doc", "scene"] as MediaType[]).map((kind) => (
-                <button key={kind} type="button" className={hotspot.mediaType === kind ? styles.pointOn : ""} onClick={() => setHotspot({ ...hotspot, mediaType: kind })}>
-                  {kind === "photo" ? "Фото" : kind === "video" ? "Видео" : kind === "doc" ? "Документ" : "Переход"}
-                </button>
-              ))}
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
+            <header>
+              <h2>Горячая точка</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setHotspotOpen(false)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <div className={styles.mediaTypes}>
+                {(["photo", "video", "doc", "scene"] as MediaType[]).map((kind) => (
+                  <button key={kind} type="button" className={hotspot.mediaType === kind ? styles.presetOn : styles.preset} onClick={() => setHotspot({ ...hotspot, mediaType: kind })}>
+                    {kind === "photo" ? "Фото" : kind === "video" ? "Видео" : kind === "doc" ? "Документ" : "Переход"}
+                  </button>
+                ))}
+              </div>
+              <label>Подпись<input value={hotspot.text} onChange={(event) => setHotspot({ ...hotspot, text: event.target.value })} required /></label>
+              <label>Описание<textarea value={hotspot.desc} rows={3} onChange={(event) => setHotspot({ ...hotspot, desc: event.target.value })} /></label>
+              {hotspot.mediaType === "scene" ? (
+                <label>Куда перейти
+                  <select value={hotspot.targetScene} onChange={(event) => setHotspot({ ...hotspot, targetScene: event.target.value })}>
+                    <option value="">Выберите помещение</option>
+                    {project.rooms.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label>Файл<input type="file" onChange={(event) => setHotspot({ ...hotspot, file: event.target.files?.[0] || null })} /></label>
+              )}
+              <p className={styles.note}>Файл остаётся у вас. После сохранения скачайте его вместе с JSON и положите на хостинг по пути из файла.</p>
             </div>
-            <label>Подпись<input value={hotspot.text} onChange={(event) => setHotspot({ ...hotspot, text: event.target.value })} required /></label>
-            <label>Описание<textarea value={hotspot.desc} onChange={(event) => setHotspot({ ...hotspot, desc: event.target.value })} /></label>
-            {hotspot.mediaType === "scene" ? (
-              <label>Куда перейти
-                <select value={hotspot.targetScene} onChange={(event) => setHotspot({ ...hotspot, targetScene: event.target.value })}>
-                  <option value="">Выберите помещение</option>
-                  {project.rooms.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                </select>
-              </label>
-            ) : (
-              <label>Файл для загрузки на хостинг<input type="file" onChange={(event) => setHotspot({ ...hotspot, file: event.target.files?.[0] || null })} /></label>
-            )}
-            <p className={styles.note}>Файл не отправляется на сервер. После сохранения скачайте его вместе с JSON и положите на хостинг по указанному пути.</p>
-            <div>
-              <button type="button" onClick={() => setHotspotOpen(false)}>Отмена</button>
-              <button type="submit" className={styles.primary}>Создать точку</button>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setHotspotOpen(false)}>Отмена</button>
+              <button type="submit" className={styles.btnPrimary}>Создать</button>
+            </footer>
+          </form>
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div className={styles.modal}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); confirmDelete(); }}>
+            <header>
+              <h2>Удалить элемент?</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setPendingDelete(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <p>{deleteTarget?.text ? `«${deleteTarget.text}» будет удалён из помещения.` : "Элемент будет удалён из помещения."}</p>
             </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setPendingDelete(null)}>Отмена</button>
+              <button type="submit" className={styles.btnDanger}>Удалить</button>
+            </footer>
           </form>
         </div>
       )}
 
       {media && (
         <div className={styles.modal} onClick={() => setMedia(null)}>
-          <article onClick={(event) => event.stopPropagation()}>
-            <h2>{media.text}</h2>
-            {media.mediaType === "scene" && media.targetScene ? (
-              <button type="button" className={styles.primary} onClick={() => openRoom(media.targetScene || "")}>Открыть помещение</button>
-            ) : media.mediaUrl?.startsWith("builtin:") ? (
-              <p>{media.desc || "Демонстрационная карточка из учебного стенда."}</p>
-            ) : media.mediaType === "photo" && media.mediaUrl ? (
-              <img src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} alt="" />
-            ) : media.mediaType === "video" && media.mediaUrl ? (
-              <video src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} controls />
-            ) : media.mediaUrl ? (
-              <a href={media.mediaUrl} target="_blank" rel="noreferrer">Открыть документ</a>
-            ) : (
-              <p>{media.desc || "Материал не прикреплён."}</p>
-            )}
-            {media.desc && media.mediaType !== "scene" && <p>{media.desc}</p>}
-            <button type="button" onClick={() => setMedia(null)}>Закрыть</button>
+          <article className={styles.dialog} onClick={(event) => event.stopPropagation()}>
+            <header>
+              <h2>{media.text}</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setMedia(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              {media.mediaType === "scene" && media.targetScene ? (
+                <button type="button" className={styles.btnPrimary} onClick={() => openRoom(media.targetScene || "")}>Открыть помещение</button>
+              ) : media.mediaUrl?.startsWith("builtin:") ? (
+                <p>{media.desc || "Материал не прикреплён."}</p>
+              ) : media.mediaType === "photo" && media.mediaUrl ? (
+                <img src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} alt="" />
+              ) : media.mediaType === "video" && media.mediaUrl ? (
+                <video src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} controls />
+              ) : media.mediaUrl ? (
+                <a href={media.mediaUrl} target="_blank" rel="noreferrer">Открыть документ</a>
+              ) : (
+                <p>{media.desc || "Материал не прикреплён."}</p>
+              )}
+              {media.desc && media.mediaType !== "scene" && <p>{media.desc}</p>}
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setMedia(null)}>Закрыть</button>
+            </footer>
           </article>
         </div>
       )}
 
       {photosOpen && room && (
         <div className={styles.modal} onClick={() => setPhotosOpen(false)}>
-          <article onClick={(event) => event.stopPropagation()}>
-            <h2>Фотографии</h2>
-            <div className={styles.gallery}>
-              {room.images.map((image) => <figure key={image.id}><img src={image.src} alt={image.title} /><figcaption>{image.title}</figcaption></figure>)}
+          <article className={styles.dialog} onClick={(event) => event.stopPropagation()}>
+            <header>
+              <h2>Фотографии</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setPhotosOpen(false)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <div className={styles.gallery}>
+                {room.images.map((image) => <figure key={image.id}><img src={image.src} alt={image.title} /><figcaption>{image.title}</figcaption></figure>)}
+              </div>
             </div>
-            <button type="button" onClick={() => setPhotosOpen(false)}>Закрыть</button>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setPhotosOpen(false)}>Закрыть</button>
+            </footer>
           </article>
         </div>
       )}

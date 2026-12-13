@@ -365,74 +365,7 @@ const project = {
   documents,
 };
 
-const study = {
-  id: "study",
-  title: "Учебный стенд",
-  subtitle: "Демонстрационная разметка",
-  meta: "Процедурные панорамы и пример размеров",
-  status: "demo",
-  progress: { eom: 40, vk: 0, ov: 60 },
-  floors: [{ id: "study-plan", title: "Учебный план", plan: null }],
-  rooms: [
-    {
-      id: "study-hall",
-      num: 1,
-      title: "Помещение 1 (Гостиная)",
-      floorId: "study-plan",
-      planX: 74,
-      planY: 42,
-      images: [],
-      points: [
-        {
-          id: "study-hall-p1",
-          title: "Демо",
-          area: "room",
-          captures: [{ id: "proc-hall", date: "2026-01-01", label: "Демо", procedural: "hall" }],
-          annotations: [
-            { id: "dim-1", type: "dimension", layer: "eom", text: "1975", p1: { x: -42, y: 15, z: -497 }, p2: { x: -42, y: -158, z: -472 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "dim-2", type: "dimension", layer: "eom", text: "3069", p1: { x: -245, y: 8, z: -435 }, p2: { x: 85, y: 8, z: -492 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "dim-3", type: "dimension", layer: "eom", text: "830", p1: { x: 255, y: -25, z: -428 }, p2: { x: 358, y: -25, z: -348 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "call-1", type: "callout", layer: "eom", text: "Блок розеток 220V + TV + LAN (4 поста)", p1: { x: -25, y: 12, z: -498 }, p2: { x: -115, y: 85, z: -478 } },
-            { id: "dim-ov-1", type: "dimension", layer: "ov", text: "1260", p1: { x: -468, y: -92, z: -145 }, p2: { x: -388, y: -92, z: -302 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "hs-photo-1", type: "hotspot", mediaType: "photo", layer: "eom", text: "Фото щита ЩР-1 вблизи", desc: "Встраиваемый распределительный щит. Автоматы, маркировка кабельных линий.", mediaUrl: "builtin:shield-photo", p1: { x: 325, y: 20, z: -380 } },
-            { id: "hs-video-1", type: "hotspot", mediaType: "video", layer: "ov", text: "Видео: укладка тёплого пола", desc: "Шаг укладки трубы перед заливкой стяжки. Файл видео подключается отдельно.", mediaUrl: "builtin:floor-video", p1: { x: 185, y: -150, z: -440 } },
-            { id: "hs-scene-1", type: "hotspot", mediaType: "scene", layer: "eom", text: "Лестничный марш", targetScene: "study-stairs", p1: { x: 192, y: -30, z: -460 } },
-          ],
-        },
-      ],
-    },
-    {
-      id: "study-stairs",
-      num: 2,
-      title: "Лестничный марш",
-      floorId: "study-plan",
-      planX: 44,
-      planY: 58,
-      images: [],
-      points: [
-        {
-          id: "study-stairs-p1",
-          title: "Демо",
-          area: "room",
-          captures: [{ id: "proc-stairs", date: "2026-01-01", label: "Демо", procedural: "stairs" }],
-          annotations: [
-            { id: "st-dim-1", type: "dimension", layer: "eom", text: "2250", p1: { x: -290, y: 88, z: -395 }, p2: { x: -65, y: 88, z: -487 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "st-dim-2", type: "dimension", layer: "eom", text: "3069", p1: { x: 20, y: 74, z: -493 }, p2: { x: 465, y: 74, z: -165 }, offsetPara: 0, offsetPerp: -14 },
-            { id: "st-dim-3", type: "dimension", layer: "eom", text: "400", p1: { x: 145, y: -102, z: -466 }, p2: { x: 145, y: -195, z: -438 }, offsetPara: 0, offsetPerp: -16 },
-            { id: "st-call-1", type: "callout", layer: "eom", text: "Подсветка лестницы светодиодной лентой №18", p1: { x: 148, y: -135, z: -458 }, p2: { x: 235, y: -55, z: -435 } },
-            { id: "st-hs-doc", type: "hotspot", mediaType: "doc", layer: "eom", text: "Схема подключения ленты №18", desc: "Лента под ступенями, датчик движения, блок питания 24V в щите ЩР-1.", mediaUrl: "", p1: { x: 65, y: -85, z: -485 } },
-            { id: "st-hs-1", type: "hotspot", mediaType: "scene", layer: "eom", text: "Вернуться в помещение 1", targetScene: "study-hall", p1: { x: -185, y: -70, z: -458 } },
-          ],
-        },
-      ],
-    },
-  ],
-  remarks: [],
-  documents: [],
-};
-
 fs.writeFileSync(path.join(dataDir, "zaostrovye.json"), JSON.stringify(project, null, 2));
-fs.writeFileSync(path.join(dataDir, "study.json"), JSON.stringify(study, null, 2));
 
 const index = {
   company: "ООО «Строительные Решения»",
@@ -441,16 +374,15 @@ const index = {
   staff: { name: "Ирина Ковалёва", role: "Инженер ПТО", initials: "ИК" },
   projects: [
     { id: "zaostrovye", file: "/data/spaces/zaostrovye.json" },
-    { id: "study", file: "/data/spaces/study.json" },
   ],
 };
 fs.writeFileSync(path.join(publicDir, "data", "index.json"), JSON.stringify(index, null, 2));
 
 const roomsIndex = {};
-for (const room of [...project.rooms, ...study.rooms]) {
+for (const room of project.rooms) {
   roomsIndex[room.id] = {
-    projectId: room.id.startsWith("study") ? "study" : "zaostrovye",
-    file: room.id.startsWith("study") ? "/data/spaces/study.json" : "/data/spaces/zaostrovye.json",
+    projectId: "zaostrovye",
+    file: "/data/spaces/zaostrovye.json",
   };
 }
 fs.writeFileSync(path.join(publicDir, "data", "rooms-index.json"), JSON.stringify(roomsIndex, null, 2));

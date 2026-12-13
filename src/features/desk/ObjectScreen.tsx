@@ -98,11 +98,11 @@ export function ObjectScreen() {
             <PlanCard projectId={project.id} floorTitle={floor?.title || "План"} plan={floor?.plan || null} preview={floor?.plan ? previewFor(floor.plan) : undefined} rooms={rooms} />
             <div className={styles.card} style={{ marginTop: 12 }}>
               <strong>Последние съёмки</strong>
-              {project.rooms.flatMap((room) => room.points.flatMap((point) => point.captures.map((capture) => ({ room, capture }))))
+              {project.rooms.flatMap((room) => room.points.flatMap((point) => point.captures.map((capture) => ({ room, point, capture }))))
                 .sort((a, b) => b.capture.date.localeCompare(a.capture.date))
                 .slice(0, 5)
                 .map((item) => (
-                  <p key={`${item.room.id}-${item.capture.id}`} className={styles.note}>{formatRuDate(item.capture.date)} — {item.room.title}</p>
+                  <p key={`${item.room.id}-${item.point.id}-${item.capture.id}`} className={styles.note}>{formatRuDate(item.capture.date)} — {item.room.title}</p>
                 ))}
             </div>
           </div>
