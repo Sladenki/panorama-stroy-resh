@@ -110,7 +110,7 @@
 }
 .points { top: 10px; left: 10px; }
 .dates { top: 10px; right: 10px; }
-.points button, .dates button, .viewerLayers button, .zoom button, .plan button, .planAdd {
+.points button, .dates button, .viewerLayers button, .zoom button, .plan header button, .planAdd {
   border: 0;
   background: transparent;
   border-radius: 4px;
@@ -139,22 +139,54 @@
   box-shadow: var(--shadow);
 }
 .planLarge { width: min(460px, calc(100% - 24px)); }
-.plan header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.planStage { position: relative; background: white; border: 1px solid var(--line); min-height: 120px; }
+.plan header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.plan header strong, .planHere { display: block; }
+.planHere { margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--brand); }
+.planStage { position: relative; background: white; border: 1px solid var(--line); min-height: 120px; overflow: visible; }
 .planStage img, .planEmpty { width: 100%; display: block; max-height: 240px; object-fit: contain; }
 .planEmpty { min-height: 140px; display: grid; place-items: center; color: var(--muted); }
-.pin {
+.plan .pin {
   position: absolute;
+  z-index: 1;
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 0;
-  background: #f3d7a1;
+  border: 2px solid white;
+  background: #8b978f;
+  color: white;
+  box-shadow: 0 1px 3px rgba(16, 28, 24, 0.35);
   transform: translate(-50%, -50%);
+  padding: 0;
+  min-height: 0;
   font-size: 11px;
   font-weight: 700;
 }
-.pinOn { background: var(--action); }
+.plan .pinOn {
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  background: var(--brand);
+  box-shadow: 0 0 0 3px white, 0 0 0 6px var(--brand);
+}
+.pinName, .pinNameLeft {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 120px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pinName { left: calc(100% + 8px); }
+.pinNameLeft { right: calc(100% + 8px); }
 .hint { position: absolute; z-index: 3; left: 12px; bottom: 8px; margin: 0; font-size: 11px; color: var(--soft); background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 4px; }
 .errorBanner {
   position: absolute;

@@ -750,7 +750,10 @@ export function PanoramaWorkspace({
           )}
           <div className={`${styles.plan} ${planLarge ? styles.planLarge : ""}`}>
             <header>
-              <strong>{floor?.title || "План"}</strong>
+              <div>
+                <strong>{floor?.title || "План"}</strong>
+                {room && <em className={styles.planHere}>Сейчас: {room.title}</em>}
+              </div>
               <button type="button" onClick={() => setPlanLarge((value) => !value)}>{planLarge ? "Меньше" : "Больше"}</button>
             </header>
             {mode === "editor" && (
@@ -767,12 +770,16 @@ export function PanoramaWorkspace({
               }}
             >
               {floor?.plan ? <img src={floor.plan} alt={floor.title} /> : <div className={styles.planEmpty}>План не загружен</div>}
-              {floorRooms.map((item) => (
+              {floorRooms.map((item) => {
+                const here = item.id === room?.id;
+                return (
                 <button
                   key={item.id}
                   type="button"
-                  className={`${styles.pin} ${item.id === room?.id ? styles.pinOn : ""}`}
+                  className={`${styles.pin} ${here ? styles.pinOn : ""}`}
                   style={{ left: `${item.planX}%`, top: `${item.planY}%` }}
+                  aria-current={here ? "true" : undefined}
+                  title={here ? `Сейчас: ${item.title}` : item.title}
                   onPointerDown={(event) => {
                     if (mode !== "editor" || addingPin) return;
                     event.stopPropagation();
@@ -800,8 +807,10 @@ export function PanoramaWorkspace({
                   }}
                 >
                   {item.num}
+                  {here && <span className={item.planX > 58 ? styles.pinNameLeft : styles.pinName}>{item.title}</span>}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
           <p className={styles.hint}>{mode === "viewer" ? "Ведите пальцем или мышью, чтобы осмотреться" : status}</p>
