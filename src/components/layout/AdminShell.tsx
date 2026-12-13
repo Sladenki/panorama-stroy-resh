@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
+import { SaveBar } from "@/features/catalog/SaveBar";
 import styles from "./AdminShell.module.scss";
 
 const SearchContext = createContext({ query: "", setQuery: (_value: string) => {} });
@@ -87,7 +88,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <input id="desk-search" className={styles.search} placeholder="Поиск по объектам и помещениям" value={query} onChange={(event) => setQuery(event.target.value)} />
             <Link className={styles.primary} href="/admin/editor/">Загрузить панораму</Link>
           </header>
-          <div className={styles.content}>{children}</div>
+          <div className={styles.content}><SaveBar />{children}</div>
         </section>
       </div>
     </SearchContext.Provider>

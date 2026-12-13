@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# hosting write lock
+public/data/.save-lock
+public/data/.save-stamp

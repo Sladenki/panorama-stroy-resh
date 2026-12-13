@@ -1,0 +1,164 @@
+<?php
+
+header('Content-Type: application/json; charset=utf-8');
+
+$configFile = __DIR__ . '/save-config.php';
+$config = is_file($configFile) ? require $configFile : ['key' => ''];
+$key = is_array($config) ? (string) ($config['key'] ?? '') : '';
+$configured = $key !== '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    echo json_encode(['ok' => true, 'configured' => $configured], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'error' => 'Нужен запрос POST.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (!$configured) {
+    http_response_code(503);
+    echo json_encode(['ok' => false, 'error' => 'На хостинге не задан пароль записи. Его один раз вписывают в save-config.php.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$given = (string) ($_POST['key'] ?? ($_SERVER['HTTP_X_SAVE_KEY'] ?? ''));
+if (!hash_equals($key, $given)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'Пароль записи не подошёл.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (($_POST['action'] ?? '') === 'check') {
+    echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function deny(string $message, int $status = 400): void
+{
+    http_response_code($status);
+    echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function writePath(string $root, string $relative): string|false
+{
+    $relative = '/' . ltrim(str_replace('\\', '/', $relative), '/');
+    if (str_contains($relative, '..') || str_contains($relative, '//')) {
+        return false;
+    }
+    $allowed = $relative === '/data/index.json';
+    foreach (['/data/spaces/', '/panoramas/', '/images/', '/plans/', '/documents/'] as $prefix) {
+        if (str_starts_with($relative, $prefix)) {
+            $allowed = true;
+        }
+    }
+    if (!$allowed) {
+        return false;
+    }
+    $isJson = $relative === '/data/index.json' || str_starts_with($relative, '/data/spaces/');
+    if ($isJson && !str_ends_with(strtolower($relative), '.json')) {
+        return false;
+    }
+    if (!$isJson && !preg_match('/\.(jpe?g|png|webp|gif|pdf)$/i', $relative)) {
+        return false;
+    }
+    $rootReal = realpath($root);
+    if ($rootReal === false) {
+        return false;
+    }
+    $target = $rootReal . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+    $parent = dirname($target);
+    if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
+        return false;
+    }
+    $parentReal = realpath($parent);
+    if ($parentReal === false || !str_starts_with($parentReal, $rootReal)) {
+        return false;
+    }
+    return $target;
+}
+
+function putFile(string $path, string $contents): bool
+{
+    $temporary = $path . '.tmp';
+    if (file_put_contents($temporary, $contents) === false) {
+        return false;
+    }
+    return rename($temporary, $path);
+}
+
+$projects = json_decode((string) ($_POST['projects'] ?? ''), true);
+$index = json_decode((string) ($_POST['index'] ?? ''), true);
+if (!is_array($projects) || !is_array($index)) {
+    deny('В запросе нет данных объекта.');
+}
+
+$lockPath = __DIR__ . '/data/.save-lock';
+$stampPath = __DIR__ . '/data/.save-stamp';
+$lock = fopen($lockPath, 'c');
+if ($lock === false) {
+    deny('Не удалось открыть запись на хостинге.');
+}
+flock($lock, LOCK_EX);
+$stamp = (int) ($_POST['stamp'] ?? 0);
+$previous = is_file($stampPath) ? (int) file_get_contents($stampPath) : 0;
+if ($stamp !== 0 && $stamp < $previous) {
+    flock($lock, LOCK_UN);
+    fclose($lock);
+    http_response_code(409);
+    echo json_encode(['ok' => false, 'stale' => true, 'error' => 'На сайт уже записана более новая версия.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$projectList = [];
+foreach ($projects as $project) {
+    if (!is_array($project)) {
+        deny('Объект повреждён.');
+    }
+    $id = (string) ($project['id'] ?? '');
+    if (!preg_match('/^[a-z0-9-]{1,64}$/', $id) || !isset($project['title'], $project['rooms']) || !is_array($project['rooms'])) {
+        deny('У объекта нет корректного идентификатора, названия или списка помещений.');
+    }
+    $target = writePath(__DIR__, '/data/spaces/' . $id . '.json');
+    if ($target === false || !putFile($target, json_encode($project, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT))) {
+        deny('Не удалось записать JSON объекта. Проверьте права папки data на хостинге.');
+    }
+    $projectList[] = ['id' => $id, 'file' => '/data/spaces/' . $id . '.json'];
+}
+
+$index['projects'] = $projectList;
+$indexTarget = writePath(__DIR__, '/data/index.json');
+if ($indexTarget === false || !putFile($indexTarget, json_encode($index, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT))) {
+    deny('Не удалось записать список объектов.');
+}
+
+$count = (int) ($_POST['fileCount'] ?? 0);
+if ($count > 40) {
+    deny('Слишком много файлов за один раз.');
+}
+for ($i = 0; $i < $count; $i++) {
+    $relative = (string) ($_POST['path_' . $i] ?? '');
+    $upload = $_FILES['file_' . $i] ?? null;
+    if (!is_array($upload)) {
+        deny('Не пришёл файл ' . $relative);
+    }
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        deny('Хостинг не принял файл. Часто это лимит размера панорамы в настройках PHP.');
+    }
+    $target = writePath(__DIR__, $relative);
+    if ($target === false) {
+        deny('Недопустимый путь файла: ' . $relative);
+    }
+    if (!move_uploaded_file((string) $upload['tmp_name'], $target)) {
+        deny('Не удалось положить файл на хостинг: ' . $relative);
+    }
+}
+
+file_put_contents($stampPath, (string) max($stamp, $previous));
+flock($lock, LOCK_UN);
+fclose($lock);
+
+echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);

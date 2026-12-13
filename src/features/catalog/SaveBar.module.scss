@@ -1,0 +1,38 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #ead7b0;
+  border-radius: 8px;
+  background: #fff7e8;
+  color: #5c4314;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.bar p { margin: 0; flex: 1 1 240px; }
+
+.bar input {
+  min-height: 34px;
+  border: 1px solid #d9c49a;
+  border-radius: 6px;
+  padding: 0 10px;
+  background: white;
+  color: #26332e;
+}
+
+.bar button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: #174c3b;
+  color: white;
+  font-weight: 600;
+}
+
+.ok { border-color: #c9ddd2; background: #eef6f1; color: #174c3b; }
+.error { border-color: #e7c1c7; background: #fdf2f4; color: #9f1239; }

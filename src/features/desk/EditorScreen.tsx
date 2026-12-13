@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PanoramaWorkspace } from "@/features/panorama/PanoramaWorkspace";
+import { SaveBar } from "@/features/catalog/SaveBar";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
-import { validateProject } from "@/lib/project";
+import styles from "./EditorScreen.module.scss";
 
 export function EditorScreen() {
   const catalog = useCatalog();
@@ -32,15 +32,8 @@ export function EditorScreen() {
   if (!project || !roomId) return <p style={{ padding: 24 }}>В объекте пока нет помещений. Добавьте точку на плане в карточке объекта.</p>;
 
   return (
-    <>
-      {catalog.dirty && (
-        <div style={{ background: "#fff7e8", color: "#7c4a03", padding: "8px 12px", fontSize: 12 }}>
-          Черновик хранится в браузере. <button type="button" onClick={() => catalog.exportProject(project)}>Скачать JSON и файлы</button>
-          {" "}<button type="button" onClick={catalog.resetDraft}>Сбросить черновик</button>
-          {" "}Файлов к выкладке: {catalog.pendingCount}. Ошибок структуры: {validateProject(project).filter((item) => item.level === "error").length}.
-          {" "}<Link href="/admin/">К объектам</Link>
-        </div>
-      )}
+    <div className={styles.page}>
+      <SaveBar />
       <PanoramaWorkspace
         mode="editor"
         project={project}
@@ -62,6 +55,6 @@ export function EditorScreen() {
         onRememberFile={catalog.rememberFile}
         previewFor={catalog.previewFor}
       />
-    </>
+    </div>
   );
 }

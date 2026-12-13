@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Project, SiteIndex } from "@/lib/types";
 import { clearDraft, downloadBlob, downloadText, fetchPublishedCatalog, readDraft, writeDraft } from "@/lib/data/client";
+import { checkSaveKey, probeHosting, publishCatalog, readSaveKey, storeSaveKey } from "@/lib/data/hosting";
 import { cloneProject, isProjectShape, validateProject, type Issue } from "@/lib/project";
 
 type CatalogValue = {
@@ -14,6 +15,11 @@ type CatalogValue = {
   issues: Issue[];
   origin: string;
   pendingCount: number;
+  hosting: "off" | "setup" | "ready";
+  saveState: "idle" | "saving" | "saved" | "error";
+  saveMessage: string;
+  hasSaveKey: boolean;
+  rememberSaveKey: (key: string) => Promise<boolean>;
   setOrigin: (value: string) => void;
   updateProject: (project: Project) => void;
   importProject: (file: File) => Promise<void>;
@@ -36,23 +42,41 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [origin, setOriginState] = useState("");
   const [pendingCount, setPendingCount] = useState(0);
+  const [hosting, setHosting] = useState<"off" | "setup" | "ready">("off");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [hasSaveKey, setHasSaveKey] = useState(false);
   const pending = useRef(new Map<string, File>());
   const previews = useRef(new Map<string, string>());
   const originRef = useRef("");
+  const indexRef = useRef<SiteIndex | null>(null);
+  const projectsRef = useRef<Project[]>([]);
+  const saveKeyRef = useRef("");
+  const saveTimer = useRef(0);
+  const pushRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
+    saveKeyRef.current = readSaveKey();
+    setHasSaveKey(Boolean(saveKeyRef.current));
+    probeHosting().then((probe) => {
+      if (!probe.available) setHosting("off");
+      else setHosting(probe.configured ? "ready" : "setup");
+    });
     fetchPublishedCatalog()
       .then(({ index: site, projects: files }) => {
         const publishedFiles = files.filter((item) => item.id !== "study" && item.status !== "demo");
         setIndex(site);
+        indexRef.current = site;
         setPublished(publishedFiles);
         const draft = readDraft();
         const draftProjects = draft?.projects?.filter((item) => item.id !== "study" && item.status !== "demo");
         if (draftProjects?.length) {
+          projectsRef.current = draftProjects;
           setProjects(draftProjects);
           originRef.current = draft?.publicOrigin || site.publicOrigin || "";
           setDirty(true);
         } else {
+          projectsRef.current = publishedFiles;
           setProjects(publishedFiles);
           originRef.current = site.publicOrigin || "";
         }
@@ -65,9 +89,72 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
+  function scheduleSave() {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      void pushRef.current();
+    }, 900);
+  }
+
   function persist(nextProjects: Project[], nextOrigin = originRef.current) {
+    projectsRef.current = nextProjects;
     writeDraft({ savedAt: new Date().toISOString(), projects: nextProjects, publicOrigin: nextOrigin });
     setDirty(true);
+    scheduleSave();
+  }
+
+  async function pushRemote() {
+    const site = indexRef.current;
+    const key = saveKeyRef.current;
+    if (!site || hosting !== "ready" || !key) return;
+    const nextProjects = projectsRef.current;
+    const errors = nextProjects.flatMap((project) => validateProject(project).filter((item) => item.level === "error"));
+    if (errors.length) {
+      setSaveState("error");
+      setSaveMessage(errors[0]?.message || "В данных есть ошибка, на сайт они не отправлены.");
+      return;
+    }
+    setSaveState("saving");
+    setSaveMessage("Сохраняем на сайт…");
+    const snapshot = projectsRef.current;
+    try {
+      const files = new Map(pending.current);
+      await publishCatalog(site, snapshot, files, key);
+      if (projectsRef.current !== snapshot) return;
+      for (const src of files.keys()) pending.current.delete(src);
+      setPendingCount(pending.current.size);
+      clearDraft();
+      setPublished(snapshot.map((project) => cloneProject(project)));
+      setDirty(false);
+      setSaveState("saved");
+      setSaveMessage("Сохранено на сайте. Обновите страницу помещения, чтобы увидеть правки.");
+    } catch (reason) {
+      setSaveState("error");
+      setSaveMessage(reason instanceof Error ? reason.message : "Сайт не сохранил изменения.");
+    }
+  }
+  pushRef.current = pushRemote;
+
+  useEffect(() => {
+    if (hosting === "ready" && hasSaveKey && dirty) scheduleSave();
+  }, [hosting, hasSaveKey, dirty]);
+
+  async function rememberSaveKey(key: string) {
+    const trimmed = key.trim();
+    if (!trimmed) return false;
+    const result = await checkSaveKey(trimmed);
+    if (!result.ok) {
+      setSaveState("error");
+      setSaveMessage(result.message);
+      return false;
+    }
+    saveKeyRef.current = trimmed;
+    storeSaveKey(trimmed);
+    setHasSaveKey(true);
+    setSaveState("saved");
+    setSaveMessage("Пароль принят. Дальше правки сохраняются сами.");
+    if (dirty) scheduleSave();
+    return true;
   }
 
   const value = useMemo<CatalogValue>(() => ({
@@ -79,6 +166,11 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     issues,
     origin,
     pendingCount,
+    hosting,
+    saveState,
+    saveMessage,
+    hasSaveKey,
+    rememberSaveKey,
     setOrigin: (next) => {
       originRef.current = next;
       setOriginState(next);
@@ -132,7 +224,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       downloadIndex(index, projects, originRef.current);
       for (const project of projects) await exportOne(project, pending.current, originRef.current);
     },
-  }), [ready, error, index, projects, dirty, issues, origin, pendingCount, published]);
+  }), [ready, error, index, projects, dirty, issues, origin, pendingCount, published, hosting, saveState, saveMessage, hasSaveKey]);
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
