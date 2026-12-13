@@ -1,0 +1,58 @@
+{
+  "zao-01": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-02": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-03": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-04": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-05": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-06": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-07": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-08": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-09": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-10": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-11": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "zao-12": {
+    "projectId": "zaostrovye",
+    "file": "/data/spaces/zaostrovye.json"
+  },
+  "study-hall": {
+    "projectId": "study",
+    "file": "/data/spaces/study.json"
+  },
+  "study-stairs": {
+    "projectId": "study",
+    "file": "/data/spaces/study.json"
+  }
+}

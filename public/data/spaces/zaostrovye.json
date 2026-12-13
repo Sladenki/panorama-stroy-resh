@@ -1,0 +1,737 @@
+{
+  "id": "zaostrovye",
+  "title": "Жилой дом в пос. Заостровье",
+  "subtitle": "Заостровье · КН 39:05:040101:188",
+  "meta": "КН 39:05:040101:188 · Исполнительная документация",
+  "status": "active",
+  "progress": {
+    "eom": 0,
+    "vk": 0,
+    "ov": 0
+  },
+  "floors": [
+    {
+      "id": "floor-1",
+      "title": "План 1 этажа",
+      "plan": "/plans/floor-1.png"
+    },
+    {
+      "id": "floor-2",
+      "title": "План 2 этажа",
+      "plan": "/plans/floor-2.png"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "zao-01",
+      "num": 1,
+      "title": "Помещение 1",
+      "floorId": "floor-1",
+      "planX": 22,
+      "planY": 28,
+      "points": [
+        {
+          "id": "zao-01-room-p1",
+          "title": "Помещение 1",
+          "area": "room",
+          "captures": [
+            {
+              "id": "2026-10-02-1",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-01/zao-01-room-p1/2026-10-02-1.jpg"
+            },
+            {
+              "id": "2026-11-02-2",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-01/zao-01-room-p1/2026-11-02-2.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-02",
+      "num": 2,
+      "title": "Кухня-гостиная",
+      "floorId": "floor-1",
+      "planX": 48,
+      "planY": 26,
+      "points": [
+        {
+          "id": "zao-02-kitchen-p1",
+          "title": "Точка 1",
+          "area": "kitchen",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p1/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p1/2026-10-22-3.jpg"
+            },
+            {
+              "id": "2026-11-02-4",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p1/2026-11-02-4.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-02-kitchen-p2",
+          "title": "Точка 2",
+          "area": "kitchen",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p2/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p2/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p2/2026-10-22-3.jpg"
+            },
+            {
+              "id": "2026-11-02-4",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p2/2026-11-02-4.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-02-kitchen-p3",
+          "title": "Точка 3",
+          "area": "kitchen",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p3/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-11-02-2",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-02/zao-02-kitchen-p3/2026-11-02-2.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-03",
+      "num": 3,
+      "title": "Кладовая",
+      "floorId": "floor-1",
+      "planX": 76,
+      "planY": 30,
+      "points": [
+        {
+          "id": "zao-03-storage-p1",
+          "title": "Кладовая",
+          "area": "storage",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-03/zao-03-storage-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-03/zao-03-storage-p1/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-11-02-3",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-03/zao-03-storage-p1/2026-11-02-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-04",
+      "num": 4,
+      "title": "Котельная",
+      "floorId": "floor-1",
+      "planX": 24,
+      "planY": 62,
+      "points": [
+        {
+          "id": "zao-04-boiler-p1",
+          "title": "Точка 1",
+          "area": "boiler",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p1/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-10-29-3",
+              "date": "2026-10-29",
+              "label": "29.10.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p1/2026-10-29-3.jpg"
+            },
+            {
+              "id": "2026-11-02-4",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p1/2026-11-02-4.jpg"
+            },
+            {
+              "id": "2026-11-09-5",
+              "date": "2026-11-09",
+              "label": "09.11.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p1/2026-11-09-5.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-04-boiler-p2",
+          "title": "Точка 2",
+          "area": "boiler",
+          "captures": [
+            {
+              "id": "2026-10-29-1",
+              "date": "2026-10-29",
+              "label": "29.10.2026",
+              "src": "/panoramas/zaostrovye/zao-04/zao-04-boiler-p2/2026-10-29-1.jpeg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-05",
+      "num": 5,
+      "title": "Прихожая",
+      "floorId": "floor-1",
+      "planX": 50,
+      "planY": 70,
+      "points": [
+        {
+          "id": "zao-05-hall-p1",
+          "title": "Прихожая",
+          "area": "hall",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-05/zao-05-hall-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-05/zao-05-hall-p1/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-05/zao-05-hall-p1/2026-10-22-3.jpg"
+            },
+            {
+              "id": "2026-11-02-4",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-05/zao-05-hall-p1/2026-11-02-4.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": [
+        {
+          "id": "zao-05-img-1",
+          "title": "5 пом. - прихожая (часть)",
+          "src": "/images/zaostrovye/zao-05/photo-1.jpg"
+        }
+      ]
+    },
+    {
+      "id": "zao-06",
+      "num": 6,
+      "title": "Санузел",
+      "floorId": "floor-1",
+      "planX": 78,
+      "planY": 64,
+      "points": [
+        {
+          "id": "zao-06-bath-p1",
+          "title": "Санузел",
+          "area": "bath",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-06/zao-06-bath-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-13-2",
+              "date": "2026-10-13",
+              "label": "13.10.2026",
+              "src": "/panoramas/zaostrovye/zao-06/zao-06-bath-p1/2026-10-13-2.jpg"
+            },
+            {
+              "id": "2026-11-02-3",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-06/zao-06-bath-p1/2026-11-02-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-07",
+      "num": 7,
+      "title": "Спальня",
+      "floorId": "floor-2",
+      "planX": 22,
+      "planY": 30,
+      "points": [
+        {
+          "id": "zao-07-bedroom-p1",
+          "title": "Спальня",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-07/zao-07-bedroom-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-07/zao-07-bedroom-p1/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-07/zao-07-bedroom-p1/2026-10-22-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-08",
+      "num": 8,
+      "title": "Спальня",
+      "floorId": "floor-2",
+      "planX": 48,
+      "planY": 28,
+      "points": [
+        {
+          "id": "zao-08-balcony-p1",
+          "title": "Балкон",
+          "area": "balcony",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-balcony-p1/2026-09-09-1.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-08-bedroom-p1",
+          "title": "Точка 1",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-09-09-2",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p1/2026-09-09-2.jpg"
+            },
+            {
+              "id": "2026-10-02-3",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p1/2026-10-02-3.jpg"
+            },
+            {
+              "id": "2026-10-22-4",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p1/2026-10-22-4.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-08-wardrobe-p1",
+          "title": "Гардероб",
+          "area": "wardrobe",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-wardrobe-p1/2026-09-09-1.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-08-bedroom-p2",
+          "title": "Точка 2",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p2/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p2/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-08/zao-08-bedroom-p2/2026-10-22-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-09",
+      "num": 9,
+      "title": "Коридор",
+      "floorId": "floor-2",
+      "planX": 74,
+      "planY": 36,
+      "points": [
+        {
+          "id": "zao-09-corridor-p1",
+          "title": "Точка 1",
+          "area": "corridor",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p1/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p1/2026-10-22-3.jpg"
+            },
+            {
+              "id": "2026-11-02-4",
+              "date": "2026-11-02",
+              "label": "02.11.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p1/2026-11-02-4.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-09-corridor-p2",
+          "title": "Точка 2",
+          "area": "corridor",
+          "captures": [
+            {
+              "id": "2026-10-02-1",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p2/2026-10-02-1.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-09-corridor-p3",
+          "title": "Точка 3",
+          "area": "corridor",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p3/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-09-09-2",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p3/2026-09-09-2.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-09-corridor-p4",
+          "title": "Точка 4",
+          "area": "corridor",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-09/zao-09-corridor-p4/2026-09-09-1.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-10",
+      "num": 10,
+      "title": "Санузел",
+      "floorId": "floor-2",
+      "planX": 22,
+      "planY": 68,
+      "points": [
+        {
+          "id": "zao-10-bath-p1",
+          "title": "Санузел",
+          "area": "bath",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-10/zao-10-bath-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-10/zao-10-bath-p1/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-10/zao-10-bath-p1/2026-10-22-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-11",
+      "num": 11,
+      "title": "Спальня",
+      "floorId": "floor-2",
+      "planX": 50,
+      "planY": 66,
+      "points": [
+        {
+          "id": "zao-11-bedroom-p1",
+          "title": "Точка 1",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-bedroom-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-bedroom-p1/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-bedroom-p1/2026-10-22-3.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-11-wardrobe-p1",
+          "title": "Гардероб",
+          "area": "wardrobe",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-wardrobe-p1/2026-09-09-1.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-11-bedroom-p2",
+          "title": "Точка 2",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-10-22-1",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-bedroom-p2/2026-10-22-1.jpg"
+            }
+          ],
+          "annotations": []
+        },
+        {
+          "id": "zao-11-bedroom-p3",
+          "title": "Точка 3",
+          "area": "bedroom",
+          "captures": [
+            {
+              "id": "2026-10-22-1",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-11/zao-11-bedroom-p3/2026-10-22-1.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    },
+    {
+      "id": "zao-12",
+      "num": 12,
+      "title": "Санузел",
+      "floorId": "floor-2",
+      "planX": 78,
+      "planY": 68,
+      "points": [
+        {
+          "id": "zao-12-bath-p1",
+          "title": "Санузел",
+          "area": "bath",
+          "captures": [
+            {
+              "id": "2026-09-09-1",
+              "date": "2026-09-09",
+              "label": "09.09.2026",
+              "src": "/panoramas/zaostrovye/zao-12/zao-12-bath-p1/2026-09-09-1.jpg"
+            },
+            {
+              "id": "2026-10-02-2",
+              "date": "2026-10-02",
+              "label": "02.10.2026",
+              "src": "/panoramas/zaostrovye/zao-12/zao-12-bath-p1/2026-10-02-2.jpg"
+            },
+            {
+              "id": "2026-10-22-3",
+              "date": "2026-10-22",
+              "label": "22.10.2026",
+              "src": "/panoramas/zaostrovye/zao-12/zao-12-bath-p1/2026-10-22-3.jpg"
+            }
+          ],
+          "annotations": []
+        }
+      ],
+      "images": []
+    }
+  ],
+  "remarks": [],
+  "documents": [
+    {
+      "id": "doc-floor-1",
+      "title": "План 1 этажа",
+      "date": "2026-11-09",
+      "href": "/documents/floor-1.pdf"
+    },
+    {
+      "id": "doc-floor-2",
+      "title": "План 2 этажа",
+      "date": "2026-11-09",
+      "href": "/documents/floor-2.pdf"
+    },
+    {
+      "id": "doc-passport",
+      "title": "Пример оформления паспорта",
+      "date": "2026-12-11",
+      "href": "/documents/passport-example.pdf"
+    }
+  ]
+}

@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Панорама — статическое приложение
 
-## Getting Started
+Исполнительная документация 360° для дома в пос. Заостровье. Сайт собирается в обычные файлы и открывается с файлового хостинга. Отдельный сервер, база и облачный кабинет не нужны.
 
-First, run the development server:
+Публичная страница помещения только показывает панораму, план, даты съёмки и точки на стенах. Редактора на ней нет. QR-код ведёт на эту страницу и не даёт права что-либо менять.
+
+Рабочее место `/admin/` меняет данные в браузере. На хостинг они попадают, когда сотрудник скачивает JSON и файлы и загружает их по FTP.
+
+## Сборка
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Готовый сайт лежит в папке `out/`. На хостинг загружается всё её содержимое, чтобы `index.html` оказался в корне сайта.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Перед первой сборкой материалы уже разложены в `public/`. Если панорамы нужно собрать заново из папки заказчика:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node scripts/prepare-materials.mjs "путь/к/папке/сайт"
+npm run build
+```
 
-## Learn More
+## Домен
 
-To learn more about Next.js, take a look at the following resources:
+1. В панели хостинга привяжите домен к папке, куда загружен `out/`.
+2. Откройте `/admin/qr/`.
+3. В поле адреса укажите `https://ваш-домен` без слэша в конце.
+4. Скачайте QR. В коде будет адрес вида `https://ваш-домен/space/zao-02/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Пока домен не указан, код использует адрес, с которого открыт редактор.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Как обновить данные
 
-## Deploy on Vercel
+1. Откройте `/admin/editor/?project=zaostrovye&room=zao-02`.
+2. Измените подписи, размеры, выноски или добавьте панораму.
+3. Нажмите «Скачать JSON». Браузер сохранит:
+   - `zaostrovye.json`
+   - `index.json`
+   - новые фото, если они добавлялись
+   - `zaostrovye-файлы.txt` со списком путей
+4. По FTP замените `/data/spaces/zaostrovye.json` скачанным JSON.
+5. Если менялся список объектов, замените также `/data/index.json`.
+6. Новые панорамы положите точно по пути из текстового файла, например `/panoramas/zaostrovye/zao-02/...jpg`.
+7. Обновите публичную страницу. Черновик в браузере заказчик не видит.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Кнопка «Сбросить черновик» возвращает редактор к файлам, которые сейчас лежат на сайте.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Новое помещение
+
+Свободные адреса `zao-13` … `zao-48` уже есть в сборке. Новая точка на плане получает такой адрес и открывается по `/space/zao-13/` сразу после загрузки JSON, без новой сборки.
+
+Если адреса закончились, добавьте помещение, выполните `npm run build` и заново выложите папку `out/`.
+
+## Что где лежит
+
+- `data/index.json` — список объектов и подпись сотрудника
+- `data/spaces/zaostrovye.json` — дом, помещения, точки, съёмки, разметка
+- `data/spaces/study.json` — учебный стенд с примерной разметкой
+- `panoramas/zaostrovye/` — исходные панорамы без пережатия
+- `plans/` — планы этажей
+- `documents/` — PDF планов и пример паспорта
+- `images/zaostrovye/` — отдельные фото, не панорамы
+
+Помещения 1–6 поставлены на план первого этажа, 7–12 — на второй. Точное положение маркера меняется перетаскиванием на плане в редакторе.

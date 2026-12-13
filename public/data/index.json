@@ -1,0 +1,20 @@
+{
+  "company": "ООО «Строительные Решения»",
+  "product": "Панорама",
+  "publicOrigin": "",
+  "staff": {
+    "name": "Ирина Ковалёва",
+    "role": "Инженер ПТО",
+    "initials": "ИК"
+  },
+  "projects": [
+    {
+      "id": "zaostrovye",
+      "file": "/data/spaces/zaostrovye.json"
+    },
+    {
+      "id": "study",
+      "file": "/data/spaces/study.json"
+    }
+  ]
+}

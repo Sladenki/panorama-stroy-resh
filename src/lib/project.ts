@@ -1,0 +1,119 @@
+import type { Annotation, Capture, PanoramaPoint, Project, Room } from "@/lib/types";
+
+export type Issue = { level: "error" | "warn"; message: string };
+
+function isVec3(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const point = value as { x?: unknown; y?: unknown; z?: unknown };
+  return [point.x, point.y, point.z].every((n) => typeof n === "number" && Number.isFinite(n));
+}
+
+function checkAnnotation(item: Annotation, where: string, issues: Issue[]) {
+  if (!item.id || !item.type || !item.layer) {
+    issues.push({ level: "error", message: `${where}: у элемента нет id, типа или слоя` });
+    return;
+  }
+  if (!isVec3(item.p1)) {
+    issues.push({ level: "error", message: `${where}: нет точки привязки` });
+  }
+  if ((item.type === "dimension" || item.type === "callout") && !isVec3(item.p2)) {
+    issues.push({ level: "error", message: `${where}: для размера или выноски нужна вторая точка` });
+  }
+  if (!item.text?.trim()) {
+    issues.push({ level: "warn", message: `${where}: пустой текст` });
+  }
+  if (item.type === "hotspot" && item.mediaType === "scene" && !item.targetScene) {
+    issues.push({ level: "warn", message: `${where}: переход без целевого помещения` });
+  }
+}
+
+export function validateProject(project: Project): Issue[] {
+  const issues: Issue[] = [];
+  if (!project || typeof project !== "object") {
+    return [{ level: "error", message: "Файл не похож на описание объекта" }];
+  }
+  if (!project.id?.trim()) issues.push({ level: "error", message: "Не заполнен идентификатор объекта" });
+  if (!project.title?.trim()) issues.push({ level: "error", message: "Не заполнено название объекта" });
+  if (!Array.isArray(project.rooms) || project.rooms.length === 0) {
+    issues.push({ level: "error", message: "В объекте нет помещений" });
+    return issues;
+  }
+  const ids = new Set<string>();
+  project.rooms.forEach((room, index) => {
+    const where = room.title || `Помещение ${index + 1}`;
+    if (!room.id?.trim()) issues.push({ level: "error", message: `${where}: нет идентификатора` });
+    if (room.id && ids.has(room.id)) issues.push({ level: "error", message: `${where}: повторяющийся идентификатор` });
+    if (room.id) ids.add(room.id);
+    if (!room.title?.trim()) issues.push({ level: "error", message: `${room.id || where}: не заполнено название` });
+    if (!Array.isArray(room.points) || room.points.length === 0) {
+      issues.push({ level: "warn", message: `${where}: нет точек съёмки` });
+    }
+    room.points?.forEach((point) => {
+      if (!point.captures?.length) {
+        issues.push({ level: "warn", message: `${where} / ${point.title || point.id}: нет панорамы` });
+      }
+      point.captures?.forEach((capture) => {
+        if (!capture.src && !capture.procedural) {
+          issues.push({ level: "error", message: `${where}: съёмка ${capture.label || capture.id} без файла` });
+        }
+      });
+      point.annotations?.forEach((item) => checkAnnotation(item, `${where} / ${item.text || item.id}`, issues));
+    });
+  });
+  return issues;
+}
+
+export function isProjectShape(value: unknown): value is Project {
+  if (!value || typeof value !== "object") return false;
+  const project = value as Partial<Project>;
+  return typeof project.id === "string" && typeof project.title === "string" && Array.isArray(project.rooms);
+}
+
+export function latestCapture(room: Room): Capture | null {
+  let latest: Capture | null = null;
+  for (const point of room.points) {
+    for (const capture of point.captures) {
+      const stamp = `${capture.date}T${capture.time || "00:00"}`;
+      const prev = latest ? `${latest.date}T${latest.time || "00:00"}` : "";
+      if (stamp >= prev) latest = capture;
+    }
+  }
+  return latest;
+}
+
+export function latestProjectDate(project: Project): string | null {
+  let latest = "";
+  for (const room of project.rooms) {
+    const capture = latestCapture(room);
+    if (capture && capture.date > latest) latest = capture.date;
+  }
+  return latest || null;
+}
+
+export function annotationCount(room: Room): number {
+  return room.points.reduce((sum, point) => sum + (point.annotations?.length || 0), 0);
+}
+
+export function layerState(room: Room, layer: "eom" | "vk" | "ov"): "done" | "progress" | "empty" {
+  const hasPhoto = room.points.some((point) => point.captures.some((capture) => capture.src || capture.procedural));
+  const hasMark = room.points.some((point) => point.annotations?.some((item) => item.layer === layer));
+  if (hasMark) return "done";
+  if (hasPhoto) return "progress";
+  return "empty";
+}
+
+export function activePoint(room: Room, pointId?: string | null): PanoramaPoint | null {
+  if (!room.points.length) return null;
+  return room.points.find((point) => point.id === pointId) || room.points[0];
+}
+
+export function formatRuDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.split("-");
+  if (!y || !m || !d) return iso;
+  return `${d}.${m}.${y}`;
+}
+
+export function cloneProject(project: Project): Project {
+  return JSON.parse(JSON.stringify(project)) as Project;
+}

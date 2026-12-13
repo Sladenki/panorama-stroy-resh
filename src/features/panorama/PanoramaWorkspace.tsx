@@ -1,0 +1,913 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
+import { LAYER_META } from "@/lib/types";
+import { cloneProject } from "@/lib/project";
+import { renderOverlay } from "@/features/panorama/draw";
+import { proceduralTexture } from "@/features/panorama/procedural";
+import styles from "./PanoramaWorkspace.module.scss";
+
+const RADIUS = 500;
+const TOOLS: { id: ToolId; label: string; key: string }[] = [
+  { id: "orbit", label: "Обзор / двигать", key: "V" },
+  { id: "dimension", label: "Размерная линия", key: "D" },
+  { id: "callout", label: "Выноска со стрелкой", key: "A" },
+  { id: "label", label: "Надпись", key: "T" },
+  { id: "hotspot", label: "Горячая кнопка", key: "H" },
+];
+
+type Popover = { mode: "create" | "edit"; kind: "dimension" | "callout" | "label"; x: number; y: number; value: string; id?: string };
+type HotspotDraft = { text: string; desc: string; mediaType: MediaType; targetScene: string; file: File | null };
+
+export function PanoramaWorkspace({
+  mode,
+  project,
+  roomId,
+  syncKey = 0,
+  initialLayer,
+  onProjectChange,
+  onOpenRoom,
+  onExport,
+  onImport,
+  onRememberFile,
+  previewFor,
+}: {
+  mode: "editor" | "viewer";
+  project: Project;
+  roomId: string;
+  syncKey?: number;
+  initialLayer?: LayerId | null;
+  onProjectChange?: (project: Project) => void;
+  onOpenRoom?: (roomId: string) => void;
+  onExport?: () => void;
+  onImport?: (file: File) => void;
+  onRememberFile?: (src: string, file: File) => void;
+  previewFor?: (src: string) => string | undefined;
+}) {
+  const room = project.rooms.find((item) => item.id === roomId) || project.rooms[0];
+  const [pointId, setPointId] = useState(room?.points[0]?.id || "");
+  const point = room?.points.find((item) => item.id === pointId) || room?.points[0];
+  const [captureId, setCaptureId] = useState(point?.captures.at(-1)?.id || "");
+  const capture = point?.captures.find((item) => item.id === captureId) || point?.captures.at(-1);
+  const [tool, setTool] = useState<ToolId>("orbit");
+  const [layer, setLayer] = useState<LayerId>(initialLayer || "eom");
+  const [visible, setVisible] = useState<Record<LayerId, boolean>>({
+    eom: !initialLayer || initialLayer === "eom",
+    vk: !initialLayer || initialLayer === "vk",
+    ov: !initialLayer || initialLayer === "ov",
+  });
+  const [gost, setGost] = useState(true);
+  const [isocpeur, setIsocpeur] = useState(true);
+  const [fontSize, setFontSize] = useState(16);
+  const [locked, setLocked] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [annVersion, setAnnVersion] = useState(0);
+  const [popover, setPopover] = useState<Popover | null>(null);
+  const [hotspotOpen, setHotspotOpen] = useState(false);
+  const [hotspot, setHotspot] = useState<HotspotDraft>({ text: "", desc: "", mediaType: "photo", targetScene: "", file: null });
+  const [media, setMedia] = useState<Annotation | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [addingPin, setAddingPin] = useState(false);
+  const [planLarge, setPlanLarge] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
+  const previewForRef = useRef(previewFor);
+  previewForRef.current = previewFor;
+  const [status, setStatus] = useState("Перетаскивайте панораму, чтобы осмотреться");
+
+  const mountRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<SVGGElement>(null);
+  const previewRef = useRef<SVGGElement>(null);
+  const markersRef = useRef<HTMLDivElement>(null);
+  const annRef = useRef<Annotation[]>([]);
+  const pointIdRef = useRef(pointId);
+  const propsRef = useRef({ project, roomId, onProjectChange, mode });
+  const liveRef = useRef({ tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode });
+  const drawRef = useRef({ step: 0, a: null as THREE.Vector3 | null, b: null as THREE.Vector3 | null });
+  const dragRef = useRef<{ kind: "text"; id: string; x: number; y: number; para: number; perp: number; angle: number } | { kind: "handle"; id: string; key: "p1" | "p2" } | { kind: "marker"; id: string } | null>(null);
+  const pendingHotspot = useRef<THREE.Vector3 | null>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const sphereRef = useRef<THREE.Mesh | null>(null);
+  const loadedPoint = useRef("");
+
+  pointIdRef.current = point?.id || pointId;
+  propsRef.current = { project, roomId: room?.id || roomId, onProjectChange, mode };
+  liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
+  void annVersion;
+
+  useEffect(() => {
+    const current = room?.points.find((item) => item.id === pointId) || room?.points[0];
+    if (!current) return;
+    const token = `${room?.id}:${current.id}:${syncKey}`;
+    if (loadedPoint.current === token) return;
+    loadedPoint.current = token;
+    annRef.current = structuredClone(current.annotations || []);
+    setSelectedId(null);
+    setAnnVersion((value) => value + 1);
+    if (!current.captures.some((item) => item.id === captureId)) {
+      setCaptureId(current.captures.at(-1)?.id || "");
+    }
+  }, [room, pointId, syncKey, captureId]);
+
+  useEffect(() => {
+    const current = propsRef.current.project.rooms.find((item) => item.id === roomId);
+    const first = current?.points[0];
+    setPointId(first?.id || "");
+    setCaptureId(first?.captures.at(-1)?.id || "");
+    drawRef.current = { step: 0, a: null, b: null };
+  }, [roomId]);
+
+  function notify(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2800);
+  }
+
+  function commitAnnotations(nextAnnotations = annRef.current) {
+    annRef.current = nextAnnotations;
+    const current = propsRef.current;
+    if (!current.onProjectChange || current.mode !== "editor") return;
+    const next = cloneProject(current.project);
+    const targetRoom = next.rooms.find((item) => item.id === current.roomId);
+    const targetPoint = targetRoom?.points.find((item) => item.id === pointIdRef.current);
+    if (targetPoint) targetPoint.annotations = structuredClone(nextAnnotations);
+    current.onProjectChange(next);
+    setAnnVersion((value) => value + 1);
+  }
+
+  function mutateProject(change: (draft: Project) => void) {
+    if (!onProjectChange) return;
+    const next = cloneProject(project);
+    const targetRoom = next.rooms.find((item) => item.id === room?.id);
+    const targetPoint = targetRoom?.points.find((item) => item.id === point?.id);
+    if (targetPoint) targetPoint.annotations = structuredClone(annRef.current);
+    change(next);
+    onProjectChange(next);
+  }
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    const viewport = viewportRef.current;
+    const lines = linesRef.current;
+    const preview = previewRef.current;
+    const markers = markersRef.current;
+    if (!mount || !viewport || !lines || !preview || !markers) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(72, 1, 1, 1100);
+    cameraRef.current = camera;
+    const geometry = new THREE.SphereGeometry(RADIUS, 64, 48);
+    geometry.scale(-1, 1, 1);
+    const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    materialRef.current = material;
+    const sphere = new THREE.Mesh(geometry, material);
+    sphereRef.current = sphere;
+    scene.add(sphere);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    rendererRef.current = renderer;
+    mount.appendChild(renderer.domElement);
+    const raycaster = new THREE.Raycaster();
+    const target = new THREE.Vector3();
+    let lon = -90;
+    let lat = 0;
+    let frame = 0;
+    let pointing = false;
+    let orbiting = false;
+    let startX = 0;
+    let startY = 0;
+    let startLon = 0;
+    let startLat = 0;
+    let space = false;
+
+    const resize = () => {
+      const width = mount.clientWidth || 1;
+      const height = mount.clientHeight || 1;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(mount);
+    resize();
+
+    const hit = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(mouse, camera);
+      const found = raycaster.intersectObject(sphere);
+      return found[0]?.point.clone() || null;
+    };
+
+    const snap = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const snapped = b.clone();
+      if (Math.abs(b.y - a.y) > Math.hypot(b.x - a.x, b.z - a.z)) {
+        snapped.x = a.x;
+        snapped.z = a.z;
+      } else {
+        snapped.y = a.y;
+      }
+      return snapped.normalize().multiplyScalar(RADIUS);
+    };
+
+    const projectPoint = (point: { x: number; y: number; z: number }) => {
+      const vector = new THREE.Vector3(point.x, point.y, point.z);
+      vector.project(camera);
+      return {
+        x: (vector.x * 0.5 + 0.5) * mount.clientWidth,
+        y: (-vector.y * 0.5 + 0.5) * mount.clientHeight,
+        visible: vector.z < 1,
+      };
+    };
+
+    const paint = () => {
+      const live = liveRef.current;
+      const draw = drawRef.current;
+      renderOverlay(lines, preview, markers, annRef.current, projectPoint, draw.step === 1 && draw.a && draw.b ? {
+        kind: live.tool === "callout" ? "callout" : "dimension",
+        a: { x: draw.a.x, y: draw.a.y, z: draw.a.z },
+        b: { x: draw.b.x, y: draw.b.y, z: draw.b.z },
+        layer: live.layer,
+      } : null, {
+        mode: live.mode,
+        gost: live.gost,
+        isocpeur: live.isocpeur,
+        fontSize: live.fontSize,
+        locked: live.locked,
+        selectedId: live.selectedId,
+        visible: live.visible,
+        onSelect: (id) => setSelectedId(id),
+        onEdit: (id, x, y) => {
+          const item = annRef.current.find((entry) => entry.id === id);
+          if (!item) return;
+          setPopover({ mode: "edit", kind: item.type === "callout" ? "callout" : item.type === "label" ? "label" : "dimension", x, y, value: item.text, id });
+        },
+        onTextDrag: (id, event, angle, para, perp) => {
+          dragRef.current = { kind: "text", id, x: event.clientX, y: event.clientY, para, perp, angle };
+        },
+        onHandleDrag: (id, key) => {
+          dragRef.current = { kind: "handle", id, key };
+        },
+        onMarkerDrag: (id) => {
+          dragRef.current = { kind: "marker", id };
+        },
+        onHotspot: (item) => setMedia(item),
+      });
+    };
+
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      const phi = THREE.MathUtils.degToRad(90 - lat);
+      const theta = THREE.MathUtils.degToRad(lon);
+      target.set(RADIUS * Math.sin(phi) * Math.cos(theta), RADIUS * Math.cos(phi), RADIUS * Math.sin(phi) * Math.sin(theta));
+      camera.lookAt(target);
+      renderer.render(scene, camera);
+      paint();
+    };
+    loop();
+
+    const onDown = (event: PointerEvent) => {
+      if ((event.target as HTMLElement).closest("button, input, textarea, select, a, .anno-marker")) return;
+      pointing = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      startLon = lon;
+      startLat = lat;
+      const live = liveRef.current;
+      orbiting = event.button === 2 || space || live.mode === "viewer" || live.tool === "orbit";
+    };
+    const onMove = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (drag?.kind === "text") {
+        const item = annRef.current.find((entry) => entry.id === drag.id);
+        if (item) {
+          const dx = event.clientX - drag.x;
+          const dy = event.clientY - drag.y;
+          const cos = Math.cos(drag.angle);
+          const sin = Math.sin(drag.angle);
+          item.offsetPara = Math.round(drag.para + dx * cos + dy * sin);
+          item.offsetPerp = Math.round(drag.perp - (-dx * sin + dy * cos));
+        }
+        return;
+      }
+      if (drag?.kind === "handle" || drag?.kind === "marker") {
+        const found = hit(event);
+        const item = annRef.current.find((entry) => entry.id === drag.id);
+        if (found && item) {
+          const next = drag.kind === "handle" && event.shiftKey && item.p2 && drag.key === "p2"
+            ? snap(new THREE.Vector3(item.p1.x, item.p1.y, item.p1.z), found)
+            : found;
+          if (drag.kind === "marker") item.p1 = { x: next.x, y: next.y, z: next.z };
+          else item[drag.key] = { x: next.x, y: next.y, z: next.z };
+        }
+        return;
+      }
+      if (pointing && orbiting) {
+        const sensitivity = camera.fov / 420;
+        lon = (startX - event.clientX) * sensitivity + startLon;
+        lat = Math.max(-85, Math.min(85, (event.clientY - startY) * sensitivity + startLat));
+        return;
+      }
+      const draw = drawRef.current;
+      const live = liveRef.current;
+      if (draw.step === 1 && draw.a && (live.tool === "dimension" || live.tool === "callout")) {
+        const found = hit(event);
+        if (found) draw.b = event.shiftKey && live.tool === "dimension" ? snap(draw.a, found) : found;
+      }
+    };
+    const onUp = (event: PointerEvent) => {
+      if (dragRef.current) {
+        dragRef.current = null;
+        pointing = false;
+        commitAnnotations();
+        return;
+      }
+      const moved = Math.hypot(event.clientX - startX, event.clientY - startY);
+      const wasOrbit = orbiting;
+      pointing = false;
+      orbiting = false;
+      const live = liveRef.current;
+      if (wasOrbit || moved > 6 || event.button !== 0 || live.mode !== "editor" || live.tool === "orbit") return;
+      const found = hit(event);
+      if (!found) return;
+      const draw = drawRef.current;
+      if (live.tool === "dimension" || live.tool === "callout") {
+        if (draw.step === 0) {
+          draw.a = found;
+          draw.b = found.clone();
+          draw.step = 1;
+          setStatus(live.tool === "dimension" ? "Вторая точка размера. Shift — ортогонально" : "Вторая точка: полка выноски");
+        } else {
+          draw.b = event.shiftKey && live.tool === "dimension" && draw.a ? snap(draw.a, found) : found;
+          draw.step = 2;
+          setPopover({ mode: "create", kind: live.tool, x: event.clientX, y: event.clientY, value: "" });
+        }
+      } else if (live.tool === "label") {
+        draw.a = found;
+        setPopover({ mode: "create", kind: "label", x: event.clientX, y: event.clientY, value: "" });
+      } else if (live.tool === "hotspot") {
+        pendingHotspot.current = found;
+        setHotspot({ text: "", desc: "", mediaType: "photo", targetScene: "", file: null });
+        setHotspotOpen(true);
+      }
+    };
+
+    viewport.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    viewport.addEventListener("contextmenu", (event) => event.preventDefault());
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      camera.fov = Math.max(25, Math.min(95, camera.fov + event.deltaY * 0.04));
+      camera.updateProjectionMatrix();
+    };
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    const onKey = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (event.code === "Space") space = true;
+      if (event.key === "Escape") {
+        drawRef.current = { step: 0, a: null, b: null };
+        setPopover(null);
+        setHotspotOpen(false);
+        setMedia(null);
+        setSelectedId(null);
+      }
+      if (liveRef.current.mode !== "editor") return;
+      if (event.code === "KeyV") setTool("orbit");
+      if (event.code === "KeyD") setTool("dimension");
+      if (event.code === "KeyA") setTool("callout");
+      if (event.code === "KeyT") setTool("label");
+      if (event.code === "KeyH") setTool("hotspot");
+      if ((event.key === "Delete" || event.key === "Backspace") && liveRef.current.selectedId) {
+        annRef.current = annRef.current.filter((item) => item.id !== liveRef.current.selectedId);
+        setSelectedId(null);
+        commitAnnotations();
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === "Space") space = false;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      viewport.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      viewport.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+      geometry.dispose();
+      material.map?.dispose();
+      material.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+      materialRef.current = null;
+      cameraRef.current = null;
+    };
+    // The WebGL session lives for the lifetime of the workspace.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const material = materialRef.current;
+    if (!material || !capture) {
+      setLoadError(capture ? null : "Для этой точки ещё нет панорамы");
+      return;
+    }
+    let cancelled = false;
+    let texture: THREE.Texture | null = null;
+    const apply = (next: THREE.Texture) => {
+      if (cancelled) {
+        next.dispose();
+        return;
+      }
+      next.colorSpace = THREE.SRGBColorSpace;
+      material.map?.dispose();
+      material.map = next;
+      material.needsUpdate = true;
+      texture = next;
+      setLoadError(null);
+    };
+    if (capture.procedural) {
+      apply(proceduralTexture(capture.procedural));
+    } else if (capture.src) {
+      const url = localPreview[capture.src] || previewForRef.current?.(capture.src) || capture.src;
+      const loader = new THREE.TextureLoader();
+      loader.load(url, apply, undefined, () => {
+        if (!cancelled) setLoadError("Не удалось загрузить панораму. Проверьте, что файл лежит на хостинге по пути из JSON.");
+      });
+    } else {
+      material.map?.dispose();
+      material.map = null;
+      material.needsUpdate = true;
+      setLoadError("Для этой точки ещё нет панорамы");
+    }
+    return () => {
+      cancelled = true;
+      texture?.dispose();
+    };
+  }, [capture, localPreview]);
+
+  function confirmPopover() {
+    if (!popover) return;
+    const text = popover.value.trim();
+    if (!text) {
+      notify("Введите значение");
+      return;
+    }
+    if (popover.mode === "edit" && popover.id) {
+      const item = annRef.current.find((entry) => entry.id === popover.id);
+      if (item) item.text = text;
+    } else {
+      const draw = drawRef.current;
+      if (!draw.a) return;
+      const item: Annotation = {
+        id: crypto.randomUUID(),
+        type: popover.kind,
+        layer,
+        text,
+        p1: { x: draw.a.x, y: draw.a.y, z: draw.a.z },
+      };
+      if (popover.kind !== "label" && draw.b) item.p2 = { x: draw.b.x, y: draw.b.y, z: draw.b.z };
+      if (popover.kind === "dimension") {
+        item.offsetPara = 0;
+        item.offsetPerp = -14;
+      }
+      annRef.current = [...annRef.current, item];
+    }
+    drawRef.current = { step: 0, a: null, b: null };
+    setPopover(null);
+    commitAnnotations();
+  }
+
+  function saveHotspot() {
+    const spot = pendingHotspot.current;
+    if (!spot || !hotspot.text.trim() || !room || !point) return;
+    let mediaUrl = "";
+    if (hotspot.file) {
+      const ext = hotspot.file.name.match(/\.[a-z0-9]+$/i)?.[0] || "";
+      mediaUrl = `/images/${project.id}/${room.id}/${crypto.randomUUID()}${ext}`;
+      onRememberFile?.(mediaUrl, hotspot.file);
+      const url = URL.createObjectURL(hotspot.file);
+      setLocalPreview((current) => ({ ...current, [mediaUrl]: url }));
+    }
+    annRef.current = [...annRef.current, {
+      id: crypto.randomUUID(),
+      type: "hotspot",
+      layer,
+      text: hotspot.text.trim(),
+      desc: hotspot.desc.trim(),
+      mediaType: hotspot.mediaType,
+      mediaUrl,
+      targetScene: hotspot.mediaType === "scene" ? hotspot.targetScene : undefined,
+      p1: { x: spot.x, y: spot.y, z: spot.z },
+    }];
+    setHotspotOpen(false);
+    commitAnnotations();
+  }
+
+  function addCapture(file: File) {
+    if (!room || !point || !onProjectChange) return;
+    const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
+    const parsed = file.name.match(/(\d{4})[-_.](\d{2})[-_.](\d{2})/);
+    const now = new Date();
+    const date = parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : now.toISOString().slice(0, 10);
+    const id = `${date}-${point.captures.length + 1}`;
+    const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
+    onRememberFile?.(src, file);
+    const url = URL.createObjectURL(file);
+    setLocalPreview((current) => ({ ...current, [src]: url }));
+    mutateProject((draft) => {
+      const target = draft.rooms.find((item) => item.id === room.id)?.points.find((item) => item.id === point.id);
+      target?.captures.push({ id, date, label: date.split("-").reverse().join("."), src });
+    });
+    setCaptureId(id);
+    notify("Съёмка добавлена в черновик. Скачайте JSON и сам файл, затем загрузите оба на хостинг.");
+  }
+
+  function addRoomAt(x: number, y: number) {
+    if (!room) return;
+    const floor = project.floors.find((item) => item.id === room.floorId) || project.floors[0];
+    let id = "";
+    if (project.id === "zaostrovye") {
+      for (let number = 1; number <= 48; number += 1) {
+        const candidate = `zao-${String(number).padStart(2, "0")}`;
+        if (!project.rooms.some((item) => item.id === candidate)) {
+          id = candidate;
+          break;
+        }
+      }
+    } else {
+      id = `${project.id}-${crypto.randomUUID().slice(0, 8)}`;
+    }
+    if (!id) {
+      notify("Свободные адреса zao-01 … zao-48 закончились. Для нового адреса нужна повторная сборка сайта.");
+      return;
+    }
+    mutateProject((draft) => {
+      draft.rooms.push({
+        id,
+        num: draft.rooms.length + 1,
+        title: `Помещение ${draft.rooms.length + 1}`,
+        floorId: floor?.id || room.floorId,
+        planX: x,
+        planY: y,
+        images: [],
+        points: [{ id: `${id}-p1`, title: "Точка 1", captures: [], annotations: [] }],
+      });
+    });
+    setAddingPin(false);
+    onOpenRoom?.(id);
+    notify(`Создано ${id}. Загрузите панораму и экспортируйте JSON.`);
+  }
+
+  const floor = project.floors.find((item) => item.id === room?.floorId) || project.floors[0];
+  const floorRooms = project.rooms.filter((item) => item.floorId === floor?.id);
+  const selected = annRef.current.find((item) => item.id === selectedId) || null;
+  const annotations = annRef.current;
+
+  function nudge(para: number, perp: number) {
+    const item = annRef.current.find((entry) => entry.id === selectedId);
+    if (!item || item.type !== "dimension") return;
+    item.offsetPara = (item.offsetPara || 0) + para;
+    item.offsetPerp = (item.offsetPerp || 0) + perp;
+    commitAnnotations();
+  }
+
+  function openRoom(id: string) {
+    if (id === room?.id) return;
+    commitAnnotations();
+    if (onOpenRoom) onOpenRoom(id);
+    else window.location.href = `/space/${id}/`;
+  }
+
+  return (
+    <div className={`${styles.workspace} ${mode === "viewer" ? styles.viewer : ""}`}>
+      <header className={styles.top}>
+        <a className={styles.brand} href={mode === "editor" ? "/admin/" : "/"}>
+          <span className={styles.logo}>360</span>
+          <span>
+            <strong>Панорама</strong>
+            <small>{project.title}</small>
+          </span>
+        </a>
+        {mode === "editor" ? (
+          <nav className={styles.modes}>
+            <a href={`/admin/object/${project.id}/`}>Объекты</a>
+            <a href={`/admin/object/${project.id}/`}>Помещения</a>
+            <span className={styles.modeOn}>Инженер ПТО</span>
+            <a href={`/space/${room?.id || ""}/`}>Глазами заказчика</a>
+          </nav>
+        ) : (
+          <div className={styles.viewerTitle}>{room?.title}</div>
+        )}
+        <div className={styles.topActions}>
+          {mode === "editor" && (
+            <>
+              <button type="button" className={gost ? styles.chipOn : styles.chip} onClick={() => setGost((value) => !value)}>{gost ? "Чёрный ГОСТ" : "Плашки"}</button>
+              <button type="button" className={styles.chip} onClick={() => setIsocpeur((value) => !value)}>{isocpeur ? "ISOCPEUR" : "Стандарт"}</button>
+              <label className={styles.font}>
+                {fontSize} pt
+                <input type="range" min={13} max={24} value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} />
+              </label>
+              <label className={styles.primary}>
+                + Фото 360°
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) addCapture(file);
+                  event.target.value = "";
+                }} />
+              </label>
+            </>
+          )}
+          <a className={styles.quiet} href={`/admin/qr/?room=${room?.id || ""}`}>QR-код</a>
+        </div>
+      </header>
+
+      <div className={styles.body}>
+        {mode === "editor" && (
+          <aside className={styles.tools}>
+            <p>Инструменты</p>
+            {TOOLS.map((item) => (
+              <button key={item.id} type="button" className={tool === item.id ? styles.toolOn : styles.tool} onClick={() => { setTool(item.id); drawRef.current = { step: 0, a: null, b: null }; }}>
+                <span>{item.label}</span><kbd>{item.key}</kbd>
+              </button>
+            ))}
+            <button type="button" className={styles.lock} onClick={() => setLocked((value) => !value)}>
+              {locked ? "Концы линий зафиксированы" : "Все точки открыты"}
+            </button>
+            <p>Слои</p>
+            {(Object.keys(LAYER_META) as LayerId[]).map((id) => (
+              <div key={id} className={styles.layerRow}>
+                <button type="button" onClick={() => setLayer(id)}>
+                  <i style={{ background: LAYER_META[id].color }} />
+                  {LAYER_META[id].short}
+                  {layer === id ? " · слой записи" : ""}
+                </button>
+                <button type="button" onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))} aria-label="Видимость">
+                  {visible[id] ? "Вкл" : "Выкл"}
+                </button>
+              </div>
+            ))}
+            <div className={styles.io}>
+              <button type="button" onClick={onExport}>Скачать JSON</button>
+              <label>
+                Загрузить JSON
+                <input type="file" accept="application/json,.json" hidden onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) onImport?.(file);
+                  event.target.value = "";
+                }} />
+              </label>
+            </div>
+          </aside>
+        )}
+
+        <div
+          className={styles.stage}
+          ref={viewportRef}
+          onDragOver={(event) => { if (mode === "editor") event.preventDefault(); }}
+          onDrop={(event) => {
+            if (mode !== "editor") return;
+            event.preventDefault();
+            const file = event.dataTransfer.files?.[0];
+            if (file) addCapture(file);
+          }}
+        >
+          <div className={styles.points}>
+            {room?.points.map((item) => (
+              <button key={item.id} type="button" className={item.id === point?.id ? styles.pointOn : ""} onClick={() => { commitAnnotations(); setPointId(item.id); setCaptureId(item.captures.at(-1)?.id || ""); }}>
+                {item.title}
+              </button>
+            ))}
+          </div>
+          <div className={styles.dates}>
+            <span>Съёмка</span>
+            {point?.captures.map((item) => (
+              <button key={item.id} type="button" className={item.id === capture?.id ? styles.dateOn : ""} onClick={() => setCaptureId(item.id)}>
+                {item.label}{item.time ? ` · ${item.time}` : ""}
+              </button>
+            ))}
+            {!point?.captures.length && <em>нет фото</em>}
+          </div>
+          <div ref={mountRef} className={styles.mount} />
+          <svg className={styles.overlay}>
+            <g ref={linesRef} />
+            <g ref={previewRef} />
+          </svg>
+          <div ref={markersRef} className={styles.markers} />
+          {loadError && <div className={styles.errorBanner}>{loadError}</div>}
+          <div className={styles.zoom}>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.max(25, cameraRef.current.fov - 6); cameraRef.current.updateProjectionMatrix(); } }}>+</button>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.min(95, cameraRef.current.fov + 6); cameraRef.current.updateProjectionMatrix(); } }}>−</button>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = 72; cameraRef.current.updateProjectionMatrix(); } }}>Сброс</button>
+          </div>
+          {mode === "viewer" && (
+            <div className={styles.viewerLayers}>
+              {(Object.keys(LAYER_META) as LayerId[]).map((id) => (
+                <button key={id} type="button" className={visible[id] ? styles.layerOn : ""} onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))}>
+                  <i style={{ background: LAYER_META[id].color }} />{LAYER_META[id].short}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={`${styles.plan} ${planLarge ? styles.planLarge : ""}`}>
+            <header>
+              <strong>{floor?.title || "План"}</strong>
+              <button type="button" onClick={() => setPlanLarge((value) => !value)}>{planLarge ? "Меньше" : "Больше"}</button>
+            </header>
+            {mode === "editor" && (
+              <button type="button" className={addingPin ? styles.pointOn : styles.planAdd} onClick={() => setAddingPin((value) => !value)}>
+                {addingPin ? "Кликните по плану" : "+ Точка на плане"}
+              </button>
+            )}
+            <div
+              className={styles.planStage}
+              onClick={(event) => {
+                if (!addingPin || mode !== "editor") return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                addRoomAt(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
+              }}
+            >
+              {floor?.plan ? <img src={floor.plan} alt={floor.title} /> : <div className={styles.planEmpty}>План не загружен</div>}
+              {floorRooms.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${styles.pin} ${item.id === room?.id ? styles.pinOn : ""}`}
+                  style={{ left: `${item.planX}%`, top: `${item.planY}%` }}
+                  onPointerDown={(event) => {
+                    if (mode !== "editor" || addingPin) return;
+                    event.stopPropagation();
+                    const stage = event.currentTarget.parentElement;
+                    if (!stage) return;
+                    const move = (ev: PointerEvent) => {
+                      const rect = stage.getBoundingClientRect();
+                      mutateProject((draft) => {
+                        const target = draft.rooms.find((roomItem) => roomItem.id === item.id);
+                        if (!target) return;
+                        target.planX = Math.min(96, Math.max(4, ((ev.clientX - rect.left) / rect.width) * 100));
+                        target.planY = Math.min(96, Math.max(4, ((ev.clientY - rect.top) / rect.height) * 100));
+                      });
+                    };
+                    const up = () => {
+                      window.removeEventListener("pointermove", move);
+                      window.removeEventListener("pointerup", up);
+                    };
+                    window.addEventListener("pointermove", move);
+                    window.addEventListener("pointerup", up);
+                  }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (!addingPin) openRoom(item.id);
+                  }}
+                >
+                  {item.num}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className={styles.hint}>{mode === "viewer" ? "Ведите пальцем или мышью, чтобы осмотреться" : status}</p>
+        </div>
+
+        {mode === "editor" && (
+          <aside className={styles.elements}>
+            <header>
+              <strong>Элементы комнаты</strong>
+              <span>{annotations.length}</span>
+            </header>
+            <div className={styles.list}>
+              {annotations.length === 0 && <p className={styles.empty}>Пока нет размеров и выносок. Инструменты D, A, T и H.</p>}
+              {annotations.map((item) => (
+                <article key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
+                  <i style={{ background: LAYER_META[item.layer].color }} />
+                  <div>
+                    <strong>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</strong>
+                    <small>{LAYER_META[item.layer].short} · {item.type === "dimension" ? "Размер" : item.type === "callout" ? "Выноска" : item.type === "label" ? "Надпись" : "Точка"}</small>
+                  </div>
+                  <button type="button" onClick={(event) => { event.stopPropagation(); annRef.current = annRef.current.filter((entry) => entry.id !== item.id); setSelectedId(null); commitAnnotations(); }}>×</button>
+                </article>
+              ))}
+            </div>
+            {selected?.type === "dimension" && (
+              <div className={styles.nudge}>
+                <span>Сдвиг текста</span>
+                <div>
+                  <button type="button" onClick={() => nudge(-14, 0)}>←</button>
+                  <button type="button" onClick={() => nudge(14, 0)}>→</button>
+                  <button type="button" onClick={() => nudge(0, -10)}>↑</button>
+                  <button type="button" onClick={() => nudge(0, 10)}>↓</button>
+                </div>
+              </div>
+            )}
+            <footer>
+              <button type="button" onClick={() => { annRef.current = []; setSelectedId(null); commitAnnotations(); }}>Очистить</button>
+              {(room?.images.length || 0) > 0 && <button type="button" onClick={() => setPhotosOpen(true)}>Фото</button>}
+            </footer>
+          </aside>
+        )}
+        {mode === "viewer" && !!room?.images.length && (
+          <button type="button" className={styles.photoFab} onClick={() => setPhotosOpen(true)}>Фото</button>
+        )}
+      </div>
+
+      {popover && (
+        <form className={styles.popover} style={{ left: Math.min(popover.x, window.innerWidth - 320), top: Math.min(popover.y, window.innerHeight - 180) }} onSubmit={(event) => { event.preventDefault(); confirmPopover(); }}>
+          <strong>{popover.kind === "dimension" ? "Размер, мм" : popover.kind === "callout" ? "Текст выноски" : "Надпись"}</strong>
+          <input autoFocus value={popover.value} onChange={(event) => setPopover({ ...popover, value: event.target.value })} />
+          {popover.kind === "dimension" && (
+            <div className={styles.presets}>
+              {["300", "400", "1975", "3069"].map((value) => (
+                <button key={value} type="button" onClick={() => setPopover({ ...popover, value })}>{value}</button>
+              ))}
+            </div>
+          )}
+          <div>
+            <button type="button" onClick={() => { setPopover(null); drawRef.current = { step: 0, a: null, b: null }; }}>Отмена</button>
+            <button type="submit" className={styles.primary}>Сохранить</button>
+          </div>
+        </form>
+      )}
+
+      {hotspotOpen && (
+        <div className={styles.modal}>
+          <form onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
+            <h2>Горячая кнопка</h2>
+            <div className={styles.mediaTypes}>
+              {(["photo", "video", "doc", "scene"] as MediaType[]).map((kind) => (
+                <button key={kind} type="button" className={hotspot.mediaType === kind ? styles.pointOn : ""} onClick={() => setHotspot({ ...hotspot, mediaType: kind })}>
+                  {kind === "photo" ? "Фото" : kind === "video" ? "Видео" : kind === "doc" ? "Документ" : "Переход"}
+                </button>
+              ))}
+            </div>
+            <label>Подпись<input value={hotspot.text} onChange={(event) => setHotspot({ ...hotspot, text: event.target.value })} required /></label>
+            <label>Описание<textarea value={hotspot.desc} onChange={(event) => setHotspot({ ...hotspot, desc: event.target.value })} /></label>
+            {hotspot.mediaType === "scene" ? (
+              <label>Куда перейти
+                <select value={hotspot.targetScene} onChange={(event) => setHotspot({ ...hotspot, targetScene: event.target.value })}>
+                  <option value="">Выберите помещение</option>
+                  {project.rooms.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                </select>
+              </label>
+            ) : (
+              <label>Файл для загрузки на хостинг<input type="file" onChange={(event) => setHotspot({ ...hotspot, file: event.target.files?.[0] || null })} /></label>
+            )}
+            <p className={styles.note}>Файл не отправляется на сервер. После сохранения скачайте его вместе с JSON и положите на хостинг по указанному пути.</p>
+            <div>
+              <button type="button" onClick={() => setHotspotOpen(false)}>Отмена</button>
+              <button type="submit" className={styles.primary}>Создать точку</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {media && (
+        <div className={styles.modal} onClick={() => setMedia(null)}>
+          <article onClick={(event) => event.stopPropagation()}>
+            <h2>{media.text}</h2>
+            {media.mediaType === "scene" && media.targetScene ? (
+              <button type="button" className={styles.primary} onClick={() => openRoom(media.targetScene || "")}>Открыть помещение</button>
+            ) : media.mediaUrl?.startsWith("builtin:") ? (
+              <p>{media.desc || "Демонстрационная карточка из учебного стенда."}</p>
+            ) : media.mediaType === "photo" && media.mediaUrl ? (
+              <img src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} alt="" />
+            ) : media.mediaType === "video" && media.mediaUrl ? (
+              <video src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} controls />
+            ) : media.mediaUrl ? (
+              <a href={media.mediaUrl} target="_blank" rel="noreferrer">Открыть документ</a>
+            ) : (
+              <p>{media.desc || "Материал не прикреплён."}</p>
+            )}
+            {media.desc && media.mediaType !== "scene" && <p>{media.desc}</p>}
+            <button type="button" onClick={() => setMedia(null)}>Закрыть</button>
+          </article>
+        </div>
+      )}
+
+      {photosOpen && room && (
+        <div className={styles.modal} onClick={() => setPhotosOpen(false)}>
+          <article onClick={(event) => event.stopPropagation()}>
+            <h2>Фотографии</h2>
+            <div className={styles.gallery}>
+              {room.images.map((image) => <figure key={image.id}><img src={image.src} alt={image.title} /><figcaption>{image.title}</figcaption></figure>)}
+            </div>
+            <button type="button" onClick={() => setPhotosOpen(false)}>Закрыть</button>
+          </article>
+        </div>
+      )}
+      {toast && <div className={styles.toast}>{toast}</div>}
+    </div>
+  );
+}

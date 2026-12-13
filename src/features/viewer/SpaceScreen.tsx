@@ -1,0 +1,39 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { PanoramaWorkspace } from "@/features/panorama/PanoramaWorkspace";
+import { fetchPublishedCatalog, findRoom } from "@/lib/data/client";
+import type { LayerId, Project } from "@/lib/types";
+
+export function SpaceScreen({ roomId }: { roomId: string }) {
+  const [project, setProject] = useState<Project | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [layer, setLayer] = useState<LayerId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("layer");
+    if (requested === "eom" || requested === "vk" || requested === "ov") setLayer(requested);
+    fetchPublishedCatalog()
+      .then(({ projects }) => {
+        const found = findRoom(projects, roomId);
+        if (!found) setMissing(true);
+        else setProject(found.project);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Ошибка чтения данных"));
+  }, [roomId]);
+
+  if (error) return <main style={{ padding: 24 }}>{error}</main>;
+  if (missing) {
+    return (
+      <main style={{ padding: 24 }}>
+        <h1>Помещение не найдено</h1>
+        <p>В опубликованных JSON нет идентификатора {roomId}. Проверьте файл в каталоге data/spaces и список в data/index.json.</p>
+        <Link href="/">На главную</Link>
+      </main>
+    );
+  }
+  if (!project) return <main style={{ padding: 24 }}>Открываем панораму…</main>;
+  return <PanoramaWorkspace mode="viewer" project={project} roomId={roomId} initialLayer={layer} />;
+}
