@@ -80,7 +80,6 @@ export function ObjectsScreen() {
         <thead>
           <tr>
             <th>Объект</th>
-            <th>Готовность по разделам</th>
             <th>Помещений</th>
             <th>Последняя съёмка</th>
             <th>Статус</th>
@@ -92,16 +91,6 @@ export function ObjectsScreen() {
               <td>
                 <Link className={styles.rowLink} href={`/admin/object/?id=${project.id}`}>{project.title}</Link>
                 <span className={styles.sub}>{project.subtitle}</span>
-              </td>
-              <td>
-                <div className={styles.bars}>
-                  {(["eom", "vk", "ov"] as const).map((key) => (
-                    <div key={key} className={styles.barMeter}>
-                      <span>{key.toUpperCase()} {project.progress[key]}</span>
-                      <div className={styles.track}><i style={{ width: `${project.progress[key]}%`, background: key === "eom" ? "var(--eom)" : key === "vk" ? "var(--vk)" : "var(--ov)" }} /></div>
-                    </div>
-                  ))}
-                </div>
               </td>
               <td>{project.rooms.length}</td>
               <td>{formatRuDate(latestProjectDate(project))}</td>
