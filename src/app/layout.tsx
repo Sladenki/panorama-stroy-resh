@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans } from "next/font/google";
+import { ThemeScript } from "@/components/layout/ThemeScript";
 import "@/styles/globals.scss";
 
 const plex = IBM_Plex_Sans({
@@ -15,13 +16,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={plex.variable}>
+    <html lang="ru" className={plex.variable} suppressHydrationWarning>
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: "try{if(localStorage.getItem('panorama-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}",
-          }}
-        />
+        <ThemeScript />
         {children}
       </body>
     </html>

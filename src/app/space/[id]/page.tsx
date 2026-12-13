@@ -9,12 +9,9 @@ export const dynamicParams = false;
 
 export default async function SpacePage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  await searchParams;
   return <SpaceScreen roomId={id} />;
 }
