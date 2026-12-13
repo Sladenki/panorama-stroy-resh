@@ -63,10 +63,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className={styles.user}>
             <span className={styles.avatar}>{staff?.initials || "ПТО"}</span>
-            <span>
-              <strong>{staff?.name || "Инженер ПТО"}</strong>
-              <small>{staff?.role || "Инженер ПТО"}</small>
-            </span>
             <button type="button" className={styles.theme} onClick={toggleTheme} aria-label="Тема">{theme === "dark" ? "☀" : "☾"}</button>
           </div>
         </aside>
