@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
+import { StatusMenu } from "@/features/desk/ObjectsScreen";
 import { annotationCount, formatRuDate, latestCapture, layerState } from "@/lib/project";
 import { STATUS_LABEL, type LayerId, type Project } from "@/lib/types";
 
@@ -42,11 +43,16 @@ export function ObjectScreen() {
     <>
       <p className={styles.crumb}>Объекты / {project.title}</p>
       <div className={styles.pageTitle}>
-        <h2>{project.title} <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status]}</span></h2>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className={styles.textBtn} onClick={() => setConfirmDelete(true)}>Удалить</button>
+        <div className={styles.heading}>
+          <h2>{project.title}</h2>
+          <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status]}</span>
+        </div>
+        <div className={styles.pageActions}>
           <Link className={styles.quiet} href={`/admin/qr/?project=${project.id}`}>QR-коды</Link>
           <Link className={styles.primary} href={`/admin/editor/?project=${project.id}&room=${project.rooms[0]?.id || ""}`}>Редактор</Link>
+          <button type="button" className={styles.iconBtn} aria-label="Удалить объект" onClick={() => setConfirmDelete(true)}>
+            <span className={styles.trashIcon} />
+          </button>
         </div>
       </div>
       <div className={styles.tabs}>
@@ -54,22 +60,13 @@ export function ObjectScreen() {
       </div>
       {tab === "Обзор" && (
         <div className={styles.card}>
-          <label className={styles.field}>Название<input value={project.title} onChange={(event) => patch((draft) => { draft.title = event.target.value; })} /></label>
-          <label className={styles.field}>Подпись<input value={project.subtitle} onChange={(event) => patch((draft) => { draft.subtitle = event.target.value; })} /></label>
-          <label className={styles.field}>Статус
-            <select value={project.status} onChange={(event) => patch((draft) => { draft.status = event.target.value as typeof project.status; })}>
-              <option value="active">В работе</option>
-              <option value="review">На согласовании</option>
-              <option value="done">Завершён</option>
-              <option value="demo">Демо</option>
-            </select>
-          </label>
-          <p>Готовность разделов хранится в JSON и показывается в списке объектов. Это ручная оценка, не расчёт с сервера.</p>
-          {(["eom", "vk", "ov"] as const).map((key) => (
-            <label key={key} className={styles.field}>{key.toUpperCase()}, %
-              <input type="number" min={0} max={100} value={project.progress[key]} onChange={(event) => patch((draft) => { draft.progress[key] = Number(event.target.value); })} />
-            </label>
-          ))}
+          <div className={styles.formGrid}>
+            <label className={styles.field}>Название<input value={project.title} onChange={(event) => patch((draft) => { draft.title = event.target.value; })} /></label>
+            <label className={styles.field}>Подпись<input value={project.subtitle} onChange={(event) => patch((draft) => { draft.subtitle = event.target.value; })} /></label>
+            <div className={styles.field}>Статус
+              <StatusMenu value={project.status} onChange={(status) => patch((draft) => { draft.status = status; })} />
+            </div>
+          </div>
         </div>
       )}
       {tab === "Помещения" && (
@@ -98,15 +95,6 @@ export function ObjectScreen() {
           </div>
           <div>
             <PlanCard projectId={project.id} floorTitle={floor?.title || "План"} plan={floor?.plan || null} preview={floor?.plan ? previewFor(floor.plan) : undefined} rooms={rooms} />
-            <div className={styles.card} style={{ marginTop: 12 }}>
-              <strong>Последние съёмки</strong>
-              {project.rooms.flatMap((room) => room.points.flatMap((point) => point.captures.map((capture) => ({ room, point, capture }))))
-                .sort((a, b) => b.capture.date.localeCompare(a.capture.date))
-                .slice(0, 5)
-                .map((item) => (
-                  <p key={`${item.room.id}-${item.point.id}-${item.capture.id}`} className={styles.note}>{formatRuDate(item.capture.date)} — {item.room.title}</p>
-                ))}
-            </div>
           </div>
         </div>
       )}
@@ -115,19 +103,24 @@ export function ObjectScreen() {
           <div className={styles.filters}>
             {project.floors.map((item) => <button key={item.id} type="button" className={item.id === floor?.id ? styles.on : ""} onClick={() => setFloorId(item.id)}>{item.title}</button>)}
           </div>
-          <label className={styles.field}>Файл плана (PNG/JPG). После экспорта его нужно положить по пути из поля.
-            <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file || !floor) return;
-              const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".png";
-              const src = `/plans/${project.id}/${floor.id}${ext.toLowerCase()}`;
-              rememberFile(src, file);
-              patch((draft) => {
-                const target = draft.floors.find((item) => item.id === floor.id);
-                if (target) target.plan = src;
-              });
-            }} />
-          </label>
+          <div className={styles.uploadRow}>
+            <label className={styles.uploadBtn}>
+              <span className={`${styles.navIcon} ${styles.uploadGlyph}`} style={{ "--icon": "url(/icons/nav-document.svg)" } as CSSProperties} />
+              Загрузить план
+              <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file || !floor) return;
+                const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".png";
+                const src = `/plans/${project.id}/${floor.id}${ext.toLowerCase()}`;
+                rememberFile(src, file);
+                patch((draft) => {
+                  const target = draft.floors.find((item) => item.id === floor.id);
+                  if (target) target.plan = src;
+                });
+              }} />
+            </label>
+            <span className={styles.note}>{floor?.plan ? floor.plan : "PNG или JPG"}</span>
+          </div>
           <PlanCard projectId={project.id} floorTitle={floor?.title || "План"} plan={floor?.plan || null} preview={floor?.plan ? previewFor(floor.plan) : undefined} rooms={rooms} />
         </div>
       )}
@@ -136,7 +129,7 @@ export function ObjectScreen() {
         <ul>{project.documents.map((doc) => <li key={doc.id}><a href={doc.href}>{doc.title}</a> <span className={styles.note}>{formatRuDate(doc.date)}</span></li>)}</ul>
       )}
       {confirmDelete && (
-        <div className={styles.modal}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmDelete(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(project.id); window.location.href = "/admin/"; }}>
             <h3>Удалить объект?</h3>
             <p>«{project.title}» и его помещения пропадут из каталога.</p>

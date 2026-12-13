@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
 import { SaveBar } from "@/features/catalog/SaveBar";
 import styles from "./AdminShell.module.scss";
@@ -34,13 +34,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setTheme(next);
   }
 
-  const items = [
-    { href: "/admin/home/", label: "Главная" },
-    { href: "/admin/", label: "Объекты" },
-    { href: "/admin/captures/", label: "Съёмки" },
-    { href: "/admin/remarks/", label: "Замечания", count: remarks },
-    { href: "/admin/documents/", label: "Акты и документы" },
-    { href: "/admin/qr/", label: "QR-коды" },
+  const items: { href: string; label: string; icon: string; count?: number }[] = [
+    { href: "/admin/", label: "Объекты", icon: "/icons/nav-overview.svg" },
+    { href: "/admin/remarks/", label: "Замечания", icon: "/icons/nav-callout.svg", count: remarks },
+    { href: "/admin/documents/", label: "Акты и документы", icon: "/icons/nav-document.svg" },
+    { href: "/admin/qr/", label: "QR-коды", icon: "/icons/nav-qr.svg" },
   ];
 
   return (
@@ -57,6 +55,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <nav className={styles.nav}>
             {items.map((item) => (
               <Link key={item.href} href={item.href} className={current === item.href ? styles.active : ""}>
+                <span className={styles.navIcon} style={{ "--icon": `url(${item.icon})` } as CSSProperties} />
                 {item.label}
                 {item.count ? <span className={styles.badge}>{item.count}</span> : null}
               </Link>

@@ -92,6 +92,7 @@ export function PanoramaWorkspace({
   const drawRef = useRef({ step: 0, a: null as THREE.Vector3 | null, b: null as THREE.Vector3 | null });
   const dragRef = useRef<{ kind: "text"; id: string; x: number; y: number; para: number; perp: number; angle: number } | { kind: "handle"; id: string; key: "p1" | "p2" } | { kind: "marker"; id: string } | null>(null);
   const pendingHotspot = useRef<THREE.Vector3 | null>(null);
+  const popoverRef = useRef<HTMLFormElement>(null);
   const materialRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -102,6 +103,17 @@ export function PanoramaWorkspace({
   propsRef.current = { project, roomId: room?.id || roomId, onProjectChange, mode };
   liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
   void annVersion;
+
+  useEffect(() => {
+    if (!popover) return;
+    const onPointer = (event: PointerEvent) => {
+      if (popoverRef.current?.contains(event.target as Node)) return;
+      drawRef.current = { step: 0, a: null, b: null };
+      setPopover(null);
+    };
+    window.addEventListener("pointerdown", onPointer);
+    return () => window.removeEventListener("pointerdown", onPointer);
+  }, [popover]);
 
   useEffect(() => {
     const current = room?.points.find((item) => item.id === pointId) || room?.points[0];
@@ -853,6 +865,7 @@ export function PanoramaWorkspace({
 
       {popover && (
         <form
+          ref={popoverRef}
           className={styles.popover}
           style={{ left: Math.min(popover.x, window.innerWidth - 300), top: Math.min(popover.y, window.innerHeight - 240) }}
           onSubmit={(event) => { event.preventDefault(); confirmPopover(); }}
@@ -880,7 +893,7 @@ export function PanoramaWorkspace({
       )}
 
       {hotspotOpen && (
-        <div className={styles.modal}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setHotspotOpen(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
             <header>
               <h2>Горячая точка</h2>
@@ -917,7 +930,7 @@ export function PanoramaWorkspace({
       )}
 
       {pendingDelete && (
-        <div className={styles.modal}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); confirmDelete(); }}>
             <header>
               <h2>Удалить элемент?</h2>

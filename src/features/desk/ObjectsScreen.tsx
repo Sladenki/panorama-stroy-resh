@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { useDeskSearch } from "@/components/layout/AdminShell";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
-import { annotationCount, latestProjectDate, formatRuDate } from "@/lib/project";
+import { latestProjectDate, formatRuDate } from "@/lib/project";
 import { STATUS_LABEL, type Project, type ProjectStatus } from "@/lib/types";
 
 const FILTERS: { id: "all" | ProjectStatus; label: string }[] = [
@@ -17,7 +17,7 @@ const FILTERS: { id: "all" | ProjectStatus; label: string }[] = [
 ];
 
 export function ObjectsScreen() {
-  const { projects, updateProject, removeProject, issues } = useCatalog();
+  const { projects, updateProject, removeProject, issues, ready } = useCatalog();
   const { query } = useDeskSearch();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [creating, setCreating] = useState(false);
@@ -66,7 +66,7 @@ export function ObjectsScreen() {
       {issues.filter((item) => item.level === "error").map((item) => <p key={item.message} className={styles.warn}>{item.message}</p>)}
       <div className={styles.pageTitle}>
         <h2>Объекты</h2>
-        <button type="button" className={styles.quiet} onClick={() => setCreating(true)}>+ Новый объект</button>
+        <button type="button" className={styles.addBtn} onClick={() => setCreating(true)}>+ Новый объект</button>
       </div>
       <div className={styles.filters}>
         {FILTERS.map((item) => (
@@ -75,6 +75,7 @@ export function ObjectsScreen() {
           </button>
         ))}
       </div>
+      {!ready ? <p className={styles.note}>Загрузка…</p> : visible.length === 0 ? <p className={styles.empty}>Показать нечего</p> : (
       <table className={styles.table}>
         <thead>
           <tr>
@@ -107,16 +108,18 @@ export function ObjectsScreen() {
               <td>
                 <div className={styles.rowActions}>
                   <StatusMenu value={project.status} onChange={(status) => setStatus(project, status)} />
-                  <button type="button" className={styles.textBtn} onClick={() => setPendingDelete(project)}>Удалить</button>
+                  <button type="button" className={styles.iconBtn} aria-label={`Удалить «${project.title}»`} onClick={() => setPendingDelete(project)}>
+                    <span className={styles.trashIcon} />
+                  </button>
                 </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className={styles.note}>Показано {visible.length} из {projects.length}. Разметка помещений: {projects.reduce((sum, project) => sum + project.rooms.reduce((inner, room) => inner + annotationCount(room), 0), 0)} элементов.</p>
+      )}
       {creating && (
-        <div className={styles.modal}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); createObject(); }}>
             <h3>Новый объект</h3>
             <label className={styles.field}>Название
@@ -133,7 +136,7 @@ export function ObjectsScreen() {
         </div>
       )}
       {pendingDelete && (
-        <div className={styles.modal}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(pendingDelete.id); setPendingDelete(null); }}>
             <h3>Удалить объект?</h3>
             <p>«{pendingDelete.title}» и его помещения пропадут из каталога.</p>
@@ -150,7 +153,7 @@ export function ObjectsScreen() {
 
 const STATUSES = Object.keys(STATUS_LABEL) as ProjectStatus[];
 
-function StatusMenu({ value, onChange }: { value: ProjectStatus; onChange: (status: ProjectStatus) => void }) {
+export function StatusMenu({ value, onChange }: { value: ProjectStatus; onChange: (status: ProjectStatus) => void }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState({ top: 0, left: 0, width: 196 });
   const root = useRef<HTMLDivElement>(null);
