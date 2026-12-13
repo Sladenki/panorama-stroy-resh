@@ -22,6 +22,7 @@ type CatalogValue = {
   rememberSaveKey: (key: string) => Promise<boolean>;
   setOrigin: (value: string) => void;
   updateProject: (project: Project) => void;
+  removeProject: (id: string) => void;
   importProject: (file: File) => Promise<void>;
   resetDraft: () => void;
   rememberFile: (src: string, file: File) => void;
@@ -182,6 +183,11 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       const withNew = exists ? next : [...projects, project];
       setProjects(withNew);
       persist(withNew);
+    },
+    removeProject: (id) => {
+      const next = projects.filter((item) => item.id !== id);
+      setProjects(next);
+      persist(next);
     },
     importProject: async (file) => {
       try {

@@ -7,13 +7,14 @@ import { useCatalog } from "@/features/catalog/CatalogProvider";
 import { annotationCount, formatRuDate, latestCapture, layerState } from "@/lib/project";
 import { STATUS_LABEL, type LayerId, type Project } from "@/lib/types";
 
-const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", "Акты", "Доступ"] as const;
+const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", "Акты"] as const;
 
 export function ObjectScreen() {
-  const { projects, updateProject, rememberFile, previewFor } = useCatalog();
+  const { projects, updateProject, removeProject, rememberFile, previewFor } = useCatalog();
   const [projectId, setProjectId] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Помещения");
   const [floorId, setFloorId] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id") || "zaostrovye";
@@ -43,6 +44,7 @@ export function ObjectScreen() {
       <div className={styles.pageTitle}>
         <h2>{project.title} <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status]}</span></h2>
         <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className={styles.textBtn} onClick={() => setConfirmDelete(true)}>Удалить</button>
           <Link className={styles.quiet} href={`/admin/qr/?project=${project.id}`}>QR-коды</Link>
           <Link className={styles.primary} href={`/admin/editor/?project=${project.id}&room=${project.rooms[0]?.id || ""}`}>Редактор</Link>
         </div>
@@ -133,11 +135,16 @@ export function ObjectScreen() {
       {tab === "Акты" && (
         <ul>{project.documents.map((doc) => <li key={doc.id}><a href={doc.href}>{doc.title}</a> <span className={styles.note}>{formatRuDate(doc.date)}</span></li>)}</ul>
       )}
-      {tab === "Доступ" && (
-        <div className={styles.card}>
-          <p>Публичная страница только показывает панораму. Отдельного входа нет: без сервера пароль в браузере ничего не защищает.</p>
-          <p>Ссылка для заказчика строится как <code>/space/идентификатор/</code>. QR ведёт туда же и не открывает редактор.</p>
-          {project.rooms.map((room) => <p key={room.id}><Link href={`/space/${room.id}/`}>{room.title}</Link> <span className={styles.note}>/space/{room.id}/</span></p>)}
+      {confirmDelete && (
+        <div className={styles.modal}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(project.id); window.location.href = "/admin/"; }}>
+            <h3>Удалить объект?</h3>
+            <p>«{project.title}» и его помещения пропадут из каталога.</p>
+            <div className={styles.dialogActions}>
+              <button type="button" className={styles.quiet} onClick={() => setConfirmDelete(false)}>Отмена</button>
+              <button type="submit" className={styles.danger}>Удалить</button>
+            </div>
+          </form>
         </div>
       )}
     </>

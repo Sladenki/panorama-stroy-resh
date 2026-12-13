@@ -26,17 +26,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        document.getElementById("desk-search")?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     if (next === "dark") document.documentElement.dataset.theme = "dark";
@@ -83,11 +72,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
         <section className={styles.main}>
-          <header className={styles.bar}>
-            <h1>{items.find((item) => item.href === current)?.label || "Панорама"}</h1>
-            <input id="desk-search" className={styles.search} placeholder="Поиск по объектам и помещениям" value={query} onChange={(event) => setQuery(event.target.value)} />
-            <Link className={styles.primary} href="/admin/editor/">Загрузить панораму</Link>
-          </header>
           <div className={styles.content}><SaveBar />{children}</div>
         </section>
       </div>

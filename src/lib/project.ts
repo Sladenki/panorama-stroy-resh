@@ -35,7 +35,7 @@ export function validateProject(project: Project): Issue[] {
   if (!project.id?.trim()) issues.push({ level: "error", message: "Не заполнен идентификатор объекта" });
   if (!project.title?.trim()) issues.push({ level: "error", message: "Не заполнено название объекта" });
   if (!Array.isArray(project.rooms) || project.rooms.length === 0) {
-    issues.push({ level: "error", message: "В объекте нет помещений" });
+    issues.push({ level: "warn", message: "В объекте пока нет помещений" });
     return issues;
   }
   const ids = new Set<string>();
