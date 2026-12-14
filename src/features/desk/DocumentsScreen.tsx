@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
-import { formatRuDate } from "@/lib/project";
+import { useCatalog } from "@/features/catalog";
+import { formatRuDate, patchProject } from "@/lib/project";
 import styles from "@/components/layout/AdminShell.module.scss";
 
 export function DocumentsScreen() {
@@ -26,9 +26,9 @@ export function DocumentsScreen() {
           <form className={styles.card} onSubmit={(event) => {
             event.preventDefault();
             if (!title.trim() || !href.trim()) return;
-            const next = structuredClone(project);
-            next.documents.push({ id: crypto.randomUUID(), title: title.trim(), href: href.trim(), date: new Date().toISOString().slice(0, 10) });
-            updateProject(next);
+            updateProject(patchProject(project, (draft) => {
+              draft.documents.push({ id: crypto.randomUUID(), title: title.trim(), href: href.trim(), date: new Date().toISOString().slice(0, 10) });
+            }));
             setTitle("");
           }}>
             <label className={styles.field}>Объект

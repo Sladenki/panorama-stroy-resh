@@ -1,16 +1,27 @@
 import type { Project, SiteIndex } from "@/lib/types";
+import { isProjectShape } from "@/lib/project";
+import { isSiteIndex } from "./parse";
 
-async function fetchJson<T>(url: string): Promise<T> {
+async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Не удалось прочитать ${url}`);
   }
-  return response.json() as Promise<T>;
+  return response.json();
 }
 
 export async function fetchPublishedCatalog(): Promise<{ index: SiteIndex; projects: Project[] }> {
-  const index = await fetchJson<SiteIndex>("/data/index.json");
-  const projects = await Promise.all(index.projects.map((item) => fetchJson<Project>(item.file)));
+  const index = await fetchJson("/data/index.json");
+  if (!isSiteIndex(index)) {
+    throw new Error("Файл /data/index.json не похож на каталог");
+  }
+  const projects = await Promise.all(index.projects.map(async (item) => {
+    const file = await fetchJson(item.file);
+    if (!isProjectShape(file)) {
+      throw new Error(`Файл ${item.file} не похож на описание объекта`);
+    }
+    return file;
+  }));
   return { index, projects };
 }
 
@@ -49,25 +60,6 @@ export function writeDraft(draft: DraftFile) {
 
 export function clearDraft() {
   window.localStorage.removeItem(DRAFT_KEY);
-}
-
-export function downloadText(filename: string, contents: string, type = "application/json") {
-  const blob = new Blob([contents], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-export function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 export function roomPublicPath(roomId: string, layer?: string) {

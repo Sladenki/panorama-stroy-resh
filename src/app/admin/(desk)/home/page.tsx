@@ -1,4 +1,4 @@
-import { DeskHome } from "@/features/desk/DeskHome";
+import { DeskHome } from "@/features/desk";
 
 export default function HomeDeskPage() {
   return <DeskHome />;

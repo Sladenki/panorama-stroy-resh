@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
+import { useCatalog } from "@/features/catalog";
+import { patchProject } from "@/lib/project";
 import styles from "@/components/layout/AdminShell.module.scss";
 
 export function RemarksScreen() {
@@ -18,9 +19,9 @@ export function RemarksScreen() {
         <form className={styles.card} onSubmit={(event) => {
           event.preventDefault();
           if (!text.trim()) return;
-          const next = structuredClone(project);
-          next.remarks.push({ id: crypto.randomUUID(), text: text.trim(), date: new Date().toISOString().slice(0, 10) });
-          updateProject(next);
+          updateProject(patchProject(project, (draft) => {
+            draft.remarks.push({ id: crypto.randomUUID(), text: text.trim(), date: new Date().toISOString().slice(0, 10) });
+          }));
           setText("");
         }}>
           <label className={styles.field}>Объект
@@ -38,9 +39,9 @@ export function RemarksScreen() {
             <strong>{remark.date}</strong>
             <p>{remark.text}</p>
             <button type="button" onClick={() => {
-              const next = structuredClone(project);
-              next.remarks = next.remarks.filter((item) => item.id !== remark.id);
-              updateProject(next);
+              updateProject(patchProject(project, (draft) => {
+                draft.remarks = draft.remarks.filter((item) => item.id !== remark.id);
+              }));
             }}>Удалить</button>
           </article>
         ))}

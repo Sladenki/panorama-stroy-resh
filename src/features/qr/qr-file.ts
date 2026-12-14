@@ -97,12 +97,3 @@ export async function canvasPdf(canvas: HTMLCanvasElement) {
   push(table);
   return new Blob(chunks.map((chunk) => Uint8Array.from(chunk)), { type: "application/pdf" });
 }
-
-export function saveBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}

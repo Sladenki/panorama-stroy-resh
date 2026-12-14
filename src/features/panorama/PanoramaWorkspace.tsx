@@ -5,9 +5,10 @@ import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
 import { LAYER_META } from "@/lib/types";
-import { cloneProject } from "@/lib/project";
-import { renderOverlay } from "@/features/panorama/draw";
-import { proceduralTexture } from "@/features/panorama/procedural";
+import { activePoint, captureDateFromFileName, patchProject } from "@/lib/project";
+import { allocateRoomId } from "@/lib/rooms";
+import { renderOverlay } from "./draw";
+import { proceduralTexture } from "./procedural";
 import styles from "./PanoramaWorkspace.module.scss";
 
 const RADIUS = 500;
@@ -45,7 +46,7 @@ export function PanoramaWorkspace({
 }) {
   const room = project.rooms.find((item) => item.id === roomId) || project.rooms[0];
   const [pointId, setPointId] = useState(room?.points[0]?.id || "");
-  const point = room?.points.find((item) => item.id === pointId) || room?.points[0];
+  const point = room ? activePoint(room, pointId) : null;
   const [captureId, setCaptureId] = useState(point?.captures.at(-1)?.id || "");
   const capture = point?.captures.find((item) => item.id === captureId) || point?.captures.at(-1);
   const [tool, setTool] = useState<ToolId>("orbit");
@@ -154,22 +155,22 @@ export function PanoramaWorkspace({
     annRef.current = nextAnnotations;
     const current = propsRef.current;
     if (!current.onProjectChange || current.mode !== "editor") return;
-    const next = cloneProject(current.project);
-    const targetRoom = next.rooms.find((item) => item.id === current.roomId);
-    const targetPoint = targetRoom?.points.find((item) => item.id === pointIdRef.current);
-    if (targetPoint) targetPoint.annotations = structuredClone(nextAnnotations);
-    current.onProjectChange(next);
+    current.onProjectChange(patchProject(current.project, (next) => {
+      const targetRoom = next.rooms.find((item) => item.id === current.roomId);
+      const targetPoint = targetRoom?.points.find((item) => item.id === pointIdRef.current);
+      if (targetPoint) targetPoint.annotations = structuredClone(nextAnnotations);
+    }));
     setAnnVersion((value) => value + 1);
   }
 
   function mutateProject(change: (draft: Project) => void) {
     if (!onProjectChange) return;
-    const next = cloneProject(project);
-    const targetRoom = next.rooms.find((item) => item.id === room?.id);
-    const targetPoint = targetRoom?.points.find((item) => item.id === point?.id);
-    if (targetPoint) targetPoint.annotations = structuredClone(annRef.current);
-    change(next);
-    onProjectChange(next);
+    onProjectChange(patchProject(project, (draft) => {
+      const targetRoom = draft.rooms.find((item) => item.id === room?.id);
+      const targetPoint = targetRoom?.points.find((item) => item.id === point?.id);
+      if (targetPoint) targetPoint.annotations = structuredClone(annRef.current);
+      change(draft);
+    }));
   }
 
   useEffect(() => {
@@ -453,7 +454,6 @@ export function PanoramaWorkspace({
       cameraRef.current = null;
     };
     // The WebGL session lives for the lifetime of the workspace.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -559,9 +559,8 @@ export function PanoramaWorkspace({
   function addCapture(file: File) {
     if (!room || !point || !onProjectChange) return;
     const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
-    const parsed = file.name.match(/(\d{4})[-_.](\d{2})[-_.](\d{2})/);
     const now = new Date();
-    const date = parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : now.toISOString().slice(0, 10);
+    const date = captureDateFromFileName(file.name, now);
     const id = `${date}-${point.captures.length + 1}`;
     const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
     onRememberFile?.(src, file);
@@ -578,18 +577,7 @@ export function PanoramaWorkspace({
   function addRoomAt(x: number, y: number) {
     if (!room) return;
     const floor = project.floors.find((item) => item.id === room.floorId) || project.floors[0];
-    let id = "";
-    if (project.id === "zaostrovye") {
-      for (let number = 1; number <= 48; number += 1) {
-        const candidate = `zao-${String(number).padStart(2, "0")}`;
-        if (!project.rooms.some((item) => item.id === candidate)) {
-          id = candidate;
-          break;
-        }
-      }
-    } else {
-      id = `${project.id}-${crypto.randomUUID().slice(0, 8)}`;
-    }
+    const id = allocateRoomId(project);
     if (!id) {
       notify("Свободные адреса zao-01 … zao-48 закончились. Для нового адреса нужна повторная сборка сайта.");
       return;

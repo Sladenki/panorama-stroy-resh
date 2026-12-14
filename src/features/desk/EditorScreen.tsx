@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PanoramaWorkspace } from "@/features/panorama/PanoramaWorkspace";
-import { SaveBar } from "@/features/catalog/SaveBar";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
+import { SaveBar, useCatalog } from "@/features/catalog";
+import { PanoramaWorkspace } from "@/features/panorama";
+import { readQuery } from "@/lib/query";
 import styles from "./EditorScreen.module.scss";
 
 function readEditorQuery() {
-  if (typeof window === "undefined") return { projectId: "", roomId: "" };
-  const params = new URLSearchParams(window.location.search);
+  const params = readQuery();
   return {
     projectId: params.get("project") || "",
     roomId: params.get("room") || "",

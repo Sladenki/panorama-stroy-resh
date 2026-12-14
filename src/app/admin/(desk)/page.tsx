@@ -1,4 +1,4 @@
-import { ObjectsScreen } from "@/features/desk/ObjectsScreen";
+import { ObjectsScreen } from "@/features/desk";
 
 export default function AdminObjectsPage() {
   return <ObjectsScreen />;

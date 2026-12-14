@@ -1,4 +1,4 @@
-import { CapturesScreen } from "@/features/desk/CapturesScreen";
+import { CapturesScreen } from "@/features/desk";
 
 export default function CapturesPage() {
   return <CapturesScreen />;

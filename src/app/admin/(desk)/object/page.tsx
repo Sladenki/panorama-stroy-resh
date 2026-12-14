@@ -1,4 +1,4 @@
-import { ObjectScreen } from "@/features/desk/ObjectScreen";
+import { ObjectScreen } from "@/features/desk";
 
 export default function ObjectPage() {
   return <ObjectScreen />;

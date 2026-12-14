@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PanoramaWorkspace } from "@/features/panorama/PanoramaWorkspace";
-import { fetchPublishedCatalog, findRoom } from "@/lib/data/client";
+import { PanoramaWorkspace } from "@/features/panorama";
+import { fetchPublishedCatalog, findRoom } from "@/lib/data";
+import { readQuery } from "@/lib/query";
 import type { LayerId, Project } from "@/lib/types";
 
 export function SpaceScreen({ roomId }: { roomId: string }) {
@@ -13,7 +14,7 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("layer");
+    const requested = readQuery().get("layer");
     if (requested === "eom" || requested === "vk" || requested === "ov") setLayer(requested);
     fetchPublishedCatalog()
       .then(({ projects }) => {

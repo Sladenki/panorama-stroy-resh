@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchPublishedCatalog } from "@/lib/data/client";
-import { formatRuDate, latestCapture, latestProjectDate } from "@/lib/project";
+import { fetchPublishedCatalog } from "@/lib/data";
+import { formatRuDate, isPublicProject, latestCapture, latestProjectDate } from "@/lib/project";
 import type { Project, SiteIndex } from "@/lib/types";
 
 export function PublicHome() {
@@ -15,7 +15,7 @@ export function PublicHome() {
     fetchPublishedCatalog()
       .then(({ index: site, projects: files }) => {
         setIndex(site);
-        setProjects(files.filter((item) => item.status !== "demo"));
+        setProjects(files.filter(isPublicProject));
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Не удалось открыть каталог"));
   }, []);

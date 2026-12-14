@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
-import { StatusMenu } from "@/features/desk/ObjectsScreen";
-import { annotationCount, formatRuDate, latestCapture, layerState } from "@/lib/project";
+import { useCatalog } from "@/features/catalog";
+import { annotationCount, formatRuDate, latestCapture, layerState, listCaptures, patchProject } from "@/lib/project";
+import { readQuery } from "@/lib/query";
 import { STATUS_LABEL, type LayerId, type Project } from "@/lib/types";
+import { StatusMenu } from "./StatusMenu";
 
 const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", "Акты"] as const;
 
@@ -18,14 +19,10 @@ export function ObjectScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("id") || "zaostrovye";
-    setProjectId(id);
+    setProjectId(readQuery().get("id") || "zaostrovye");
   }, []);
 
   const project = projects.find((item) => item.id === projectId);
-  useEffect(() => {
-    if (project && !floorId) setFloorId(project.floors[0]?.id || "");
-  }, [project, floorId]);
   if (!projectId) return <p>Загрузка…</p>;
   if (!project) return <p>Объект не найден в каталоге.</p>;
 
@@ -34,9 +31,7 @@ export function ObjectScreen() {
 
   function patch(change: (draft: Project) => void) {
     if (!project) return;
-    const next = structuredClone(project);
-    change(next);
-    updateProject(next);
+    updateProject(patchProject(project, change));
   }
 
   return (
@@ -162,8 +157,7 @@ function CaptureList({ projectId }: { projectId: string }) {
   const { projects } = useCatalog();
   const project = projects.find((item) => item.id === projectId);
   if (!project) return null;
-  const rows = project.rooms.flatMap((room) => room.points.flatMap((point) => point.captures.map((capture) => ({ room, point, capture }))));
-  rows.sort((a, b) => b.capture.date.localeCompare(a.capture.date));
+  const rows = listCaptures(project).sort((a, b) => b.capture.date.localeCompare(a.capture.date));
   return (
     <table className={styles.table}>
       <thead><tr><th>Дата</th><th>Помещение</th><th>Точка</th><th>Файл</th></tr></thead>

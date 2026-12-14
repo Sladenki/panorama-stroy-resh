@@ -313,16 +313,6 @@ for (const num of [...byRoom.keys()].sort((a, b) => a - b)) {
   });
 }
 
-function copyMatch(dir, pattern, destName) {
-  const found = fs.readdirSync(dir).find((name) => pattern.test(name));
-  if (!found) return null;
-  const dest = path.join(dir === source ? plansOut : docsOut, destName);
-  const targetDir = pattern.source.includes("png") ? plansOut : docsOut;
-  const finalDest = path.join(targetDir, destName);
-  fs.copyFileSync(path.join(dir, found), finalDest);
-  return destName;
-}
-
 const floor1 = fs.readdirSync(source).find((name) => /^1\s/.test(name) && name.endsWith(".png"));
 const floor2 = fs.readdirSync(source).find((name) => /^2\s/.test(name) && name.endsWith(".png"));
 const floor1pdf = fs.readdirSync(source).find((name) => /^1\s/.test(name) && name.endsWith(".pdf"));

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
-import { absoluteRoomUrl } from "@/lib/data/client";
-import { cardCanvas, canvasPdf, qrDataUrl, qrSvg, saveBlob } from "@/features/qr/qr-file";
+import { useCatalog } from "@/features/catalog";
+import { cardCanvas, canvasPdf, qrDataUrl, qrSvg } from "@/features/qr";
+import { absoluteRoomUrl } from "@/lib/data";
+import { downloadBlob } from "@/lib/download";
+import { readQuery } from "@/lib/query";
 
 export function QrScreen() {
   const { projects, origin, setOrigin } = useCatalog();
@@ -16,7 +18,7 @@ export function QrScreen() {
   const project = projects.find((item) => item.id === projectId) || owner || projects[0];
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
+    const query = readQuery();
     const requestedProject = query.get("project");
     const requestedRoom = query.get("room") || "";
     setRoomId(requestedRoom);
@@ -49,16 +51,16 @@ export function QrScreen() {
   async function download(roomId: string, title: string, kind: "png" | "svg" | "pdf") {
     const url = absoluteRoomUrl(origin, roomId);
     if (kind === "svg") {
-      saveBlob(`${roomId}.svg`, new Blob([await qrSvg(url)], { type: "image/svg+xml" }));
+      downloadBlob(`${roomId}.svg`, new Blob([await qrSvg(url)], { type: "image/svg+xml" }));
       return;
     }
     const canvas = await cardCanvas(url, title, "Сканируйте камерой телефона. Откроется только просмотр.");
     if (kind === "png") {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (blob) saveBlob(`${roomId}.png`, blob);
+      if (blob) downloadBlob(`${roomId}.png`, blob);
       return;
     }
-    saveBlob(`${roomId}.pdf`, await canvasPdf(canvas));
+    downloadBlob(`${roomId}.pdf`, await canvasPdf(canvas));
   }
 
   return (

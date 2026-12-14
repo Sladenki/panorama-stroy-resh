@@ -1,5 +1,30 @@
 import type { Annotation, Capture, PanoramaPoint, Project, Room } from "@/lib/types";
 
+export function isPublicProject(project: Project) {
+  return project.status !== "demo";
+}
+
+export function isDeskProject(project: Project) {
+  return project.id !== "study" && isPublicProject(project);
+}
+
+export function patchProject(project: Project, change: (draft: Project) => void): Project {
+  const next = cloneProject(project);
+  change(next);
+  return next;
+}
+
+export function listCaptures(project: Project) {
+  return project.rooms.flatMap((room) =>
+    room.points.flatMap((point) => point.captures.map((capture) => ({ room, point, capture }))),
+  );
+}
+
+export function captureDateFromFileName(name: string, now = new Date()) {
+  const parsed = name.match(/(\d{4})[-_.](\d{2})[-_.](\d{2})/);
+  return parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : now.toISOString().slice(0, 10);
+}
+
 export type Issue = { level: "error" | "warn"; message: string };
 
 function isVec3(value: unknown): boolean {
@@ -115,5 +140,5 @@ export function formatRuDate(iso: string | null | undefined): string {
 }
 
 export function cloneProject(project: Project): Project {
-  return JSON.parse(JSON.stringify(project)) as Project;
+  return structuredClone(project);
 }

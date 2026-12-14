@@ -2,11 +2,21 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Project, SiteIndex } from "@/lib/types";
-import { clearDraft, downloadBlob, downloadText, fetchPublishedCatalog, readDraft, writeDraft } from "@/lib/data/client";
-import { checkSaveKey, probeHosting, publishCatalog, readSaveKey, storeSaveKey } from "@/lib/data/hosting";
-import { cloneProject, isProjectShape, validateProject, type Issue } from "@/lib/project";
+import { downloadBlob, downloadText } from "@/lib/download";
+import {
+  checkSaveKey,
+  clearDraft,
+  fetchPublishedCatalog,
+  probeHosting,
+  publishCatalog,
+  readDraft,
+  readSaveKey,
+  storeSaveKey,
+  writeDraft,
+} from "@/lib/data";
+import { cloneProject, isDeskProject, isProjectShape, validateProject, type Issue } from "@/lib/project";
 
-type CatalogValue = {
+export type CatalogValue = {
   ready: boolean;
   error: string | null;
   index: SiteIndex | null;
@@ -65,12 +75,12 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     });
     fetchPublishedCatalog()
       .then(({ index: site, projects: files }) => {
-        const publishedFiles = files.filter((item) => item.id !== "study" && item.status !== "demo");
+        const publishedFiles = files.filter(isDeskProject);
         setIndex(site);
         indexRef.current = site;
         setPublished(publishedFiles);
         const draft = readDraft();
-        const draftProjects = draft?.projects?.filter((item) => item.id !== "study" && item.status !== "demo");
+        const draftProjects = draft?.projects?.filter(isDeskProject);
         if (draftProjects?.length) {
           projectsRef.current = draftProjects;
           setProjects(draftProjects);
@@ -134,7 +144,10 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       setSaveMessage(reason instanceof Error ? reason.message : "Сайт не сохранил изменения.");
     }
   }
-  pushRef.current = pushRemote;
+
+  useEffect(() => {
+    pushRef.current = pushRemote;
+  });
 
   useEffect(() => {
     if (hosting === "ready" && hasSaveKey && dirty) scheduleSave();

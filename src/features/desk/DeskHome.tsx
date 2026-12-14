@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCatalog } from "@/features/catalog/CatalogProvider";
+import { useCatalog } from "@/features/catalog";
 import { formatRuDate, latestProjectDate } from "@/lib/project";
 import styles from "@/components/layout/AdminShell.module.scss";
 
