@@ -60,6 +60,8 @@
 .warn { color: #9a3412; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .qrCard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; grid-template-columns: 112px 1fr; gap: 10px; }
+.qrCardOn { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
+.qrMark { display: inline-flex; align-items: center; margin: 4px 0 2px; padding: 0 8px; min-height: 20px; border-radius: 10px; background: var(--brand); color: white; font-size: 11px; font-weight: 700; }
 .qrCard img { width: 112px; height: 112px; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .actions button, .field input, .field select, .field textarea { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; min-height: 32px; padding: 4px 8px; }

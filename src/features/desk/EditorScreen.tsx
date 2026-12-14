@@ -6,35 +6,43 @@ import { SaveBar } from "@/features/catalog/SaveBar";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
 import styles from "./EditorScreen.module.scss";
 
+function readEditorQuery() {
+  if (typeof window === "undefined") return { projectId: "", roomId: "" };
+  const params = new URLSearchParams(window.location.search);
+  return {
+    projectId: params.get("project") || "",
+    roomId: params.get("room") || "",
+  };
+}
+
 export function EditorScreen() {
   const catalog = useCatalog();
-  const [projectId, setProjectId] = useState("zaostrovye");
+  const [projectId, setProjectId] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [queryReady, setQueryReady] = useState(false);
   const [syncKey, setSyncKey] = useState(0);
   const project = catalog.projects.find((item) => item.id === projectId) || catalog.projects[0];
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const nextProject = params.get("project");
-    const nextRoom = params.get("room");
-    if (nextProject) setProjectId(nextProject);
-    if (nextRoom) setRoomId(nextRoom);
-  }, []);
+    if (!catalog.ready || queryReady) return;
+    const next = readEditorQuery();
+    const selected = catalog.projects.find((item) => item.id === next.projectId) || catalog.projects[0];
+    const validRoom = next.roomId && selected?.rooms.some((room) => room.id === next.roomId)
+      ? next.roomId
+      : selected?.rooms[0]?.id || "";
+    setProjectId(selected?.id || "");
+    setRoomId(validRoom);
+    setQueryReady(true);
+  }, [catalog.ready, catalog.projects, queryReady]);
 
-  useEffect(() => {
-    if (!project) return;
-    if (!roomId || !project.rooms.some((room) => room.id === roomId)) {
-      setRoomId(project.rooms[0]?.id || "");
-    }
-  }, [project, roomId]);
-
-  if (!catalog.ready) return <p style={{ padding: 24 }}>Читаем каталог…</p>;
+  if (!catalog.ready || !queryReady) return <p style={{ padding: 24 }}>Читаем каталог…</p>;
   if (!project || !roomId) return <p style={{ padding: 24 }}>В объекте пока нет помещений. Добавьте точку на плане в карточке объекта.</p>;
 
   return (
     <div className={styles.page}>
       <SaveBar />
       <PanoramaWorkspace
+        key={`${project.id}-${roomId}`}
         mode="editor"
         project={project}
         roomId={roomId}

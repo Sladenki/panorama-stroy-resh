@@ -685,7 +685,7 @@ export function PanoramaWorkspace({
               </label>
             </>
           )}
-          <a className={styles.quiet} href={`/admin/qr/?room=${room?.id || ""}`}>QR-код</a>
+          <a className={styles.quiet} href={`/admin/qr/?project=${project.id}&room=${room?.id || ""}`}>QR-код</a>
         </div>
       </header>
 

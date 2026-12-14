@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { useCatalog } from "@/features/catalog/CatalogProvider";
 import { absoluteRoomUrl } from "@/lib/data/client";
@@ -9,13 +9,23 @@ import { cardCanvas, canvasPdf, qrDataUrl, qrSvg, saveBlob } from "@/features/qr
 export function QrScreen() {
   const { projects, origin, setOrigin } = useCatalog();
   const [projectId, setProjectId] = useState("zaostrovye");
+  const [roomId, setRoomId] = useState("");
   const [images, setImages] = useState<Record<string, string>>({});
-  const project = projects.find((item) => item.id === projectId) || projects[0];
+  const highlightRef = useRef<HTMLElement>(null);
+  const owner = projects.find((item) => item.rooms.some((room) => room.id === roomId));
+  const project = projects.find((item) => item.id === projectId) || owner || projects[0];
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("project");
-    if (requested) setProjectId(requested);
-  }, []);
+    const query = new URLSearchParams(window.location.search);
+    const requestedProject = query.get("project");
+    const requestedRoom = query.get("room") || "";
+    setRoomId(requestedRoom);
+    if (requestedProject) setProjectId(requestedProject);
+    else if (requestedRoom) {
+      const found = projects.find((item) => item.rooms.some((room) => room.id === requestedRoom));
+      if (found) setProjectId(found.id);
+    }
+  }, [projects]);
 
   useEffect(() => {
     if (!project) return;
@@ -28,6 +38,11 @@ export function QrScreen() {
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [project, origin]);
+
+  useEffect(() => {
+    if (!roomId) return;
+    highlightRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [roomId, project?.id, images]);
 
   if (!project) return <p>Нет объектов.</p>;
 
@@ -65,10 +80,15 @@ export function QrScreen() {
       </label>
       <div className={styles.cards}>
         {project.rooms.map((room) => (
-          <article key={room.id} className={styles.qrCard}>
+          <article
+            key={room.id}
+            ref={room.id === roomId ? highlightRef : undefined}
+            className={room.id === roomId ? `${styles.qrCard} ${styles.qrCardOn}` : styles.qrCard}
+          >
             {images[room.id] ? <img src={images[room.id]} alt="" /> : <div className={styles.note}>Код…</div>}
             <div>
               <strong>{room.title}</strong>
+              {room.id === roomId ? <span className={styles.qrMark}>Эта панорама</span> : null}
               <span className={styles.sub}>{room.id}</span>
               <span className={styles.sub}>{absoluteRoomUrl(origin, room.id)}</span>
               <div className={styles.actions}>
