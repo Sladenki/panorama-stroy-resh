@@ -20,7 +20,6 @@ export function EditorScreen() {
   const [projectId, setProjectId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [queryReady, setQueryReady] = useState(false);
-  const [syncKey, setSyncKey] = useState(0);
   const project = catalog.projects.find((item) => item.id === projectId) || catalog.projects[0];
 
   useEffect(() => {
@@ -46,7 +45,6 @@ export function EditorScreen() {
         mode="editor"
         project={project}
         roomId={roomId}
-        syncKey={syncKey}
         onProjectChange={(next) => catalog.updateProject(next)}
         onOpenRoom={(id) => {
           const params = new URLSearchParams(window.location.search);
@@ -54,11 +52,6 @@ export function EditorScreen() {
           params.set("room", id);
           window.history.replaceState(null, "", `/admin/editor/?${params.toString()}`);
           setRoomId(id);
-        }}
-        onExport={() => catalog.exportProject(project)}
-        onImport={async (file) => {
-          await catalog.importProject(file);
-          setSyncKey((value) => value + 1);
         }}
         onRememberFile={catalog.rememberFile}
         previewFor={catalog.previewFor}

@@ -46,7 +46,7 @@
   flex-wrap: wrap;
 }
 
-.modes a, .modeOn, .chip, .chipOn, .quiet, .primary, .tool, .toolOn, .lock, .io button, .io label {
+.modes a, .modeOn, .chip, .chipOn, .quiet, .primary, .tool, .toolOn, .lock {
   border-radius: 4px;
   border: 1px solid transparent;
   min-height: 32px;
@@ -79,7 +79,7 @@
 }
 .elements { border-right: 0; border-left: 1px solid var(--line); width: 188px; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .tools p, .elements header { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.tool, .toolOn, .lock, .io button, .io label {
+.tool, .toolOn, .lock {
   width: 100%;
   justify-content: space-between;
   color: var(--ink);
@@ -95,8 +95,6 @@
 .layerRow > button:first-child { flex: 1; min-width: 0; align-items: flex-start; text-align: left; line-height: 1.3; }
 .layerRow > button:last-child { flex: none; }
 .layerRow i, .card i, .cardOn i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
-.io { display: grid; gap: 6px; margin-top: 12px; }
-.io button, .io label { border-color: var(--line); justify-content: center; cursor: pointer; }
 
 .stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; container-type: inline-size; overflow: hidden; }
 .mount, .overlay, .markers { position: absolute; inset: 0; }

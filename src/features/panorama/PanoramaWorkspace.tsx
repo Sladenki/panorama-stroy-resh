@@ -30,8 +30,6 @@ export function PanoramaWorkspace({
   initialLayer,
   onProjectChange,
   onOpenRoom,
-  onExport,
-  onImport,
   onRememberFile,
   previewFor,
 }: {
@@ -42,8 +40,6 @@ export function PanoramaWorkspace({
   initialLayer?: LayerId | null;
   onProjectChange?: (project: Project) => void;
   onOpenRoom?: (roomId: string) => void;
-  onExport?: () => void;
-  onImport?: (file: File) => void;
   onRememberFile?: (src: string, file: File) => void;
   previewFor?: (src: string) => string | undefined;
 }) {
@@ -658,7 +654,6 @@ export function PanoramaWorkspace({
         </a>
         {mode === "editor" ? (
           <nav className={styles.modes}>
-            <Link href="/admin/">Объекты</Link>
             <Link href={`/admin/object/?id=${project.id}`}>Помещения</Link>
             <span className={styles.modeOn}>Инженер ПТО</span>
             <a href={`/space/${room?.id || ""}/`}>Глазами заказчика</a>
@@ -714,17 +709,6 @@ export function PanoramaWorkspace({
                 </button>
               </div>
             ))}
-            <div className={styles.io}>
-              <button type="button" onClick={onExport}>Скачать JSON</button>
-              <label>
-                Загрузить JSON
-                <input type="file" accept="application/json,.json" hidden onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onImport?.(file);
-                  event.target.value = "";
-                }} />
-              </label>
-            </div>
           </aside>
         )}
 
