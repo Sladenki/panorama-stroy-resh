@@ -68,7 +68,6 @@ export function QrScreen() {
       <div className={styles.pageTitle}>
         <div>
           <h2>QR-коды для листов</h2>
-          <p className={styles.note}>Код открывает публичную страницу помещения. Редактор по нему не открывается, число сканирований без сервера не считается.</p>
         </div>
       </div>
       <label className={styles.field}>Объект
