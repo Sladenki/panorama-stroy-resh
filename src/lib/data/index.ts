@@ -18,3 +18,4 @@ export {
   type HostingProbe,
 } from "./hosting";
 export { isSiteIndex } from "./parse";
+export { storeMedia, loadAllMedia, deleteMedia, clearMedia } from "./media";

@@ -6,15 +6,19 @@ import { downloadBlob, downloadText } from "@/lib/download";
 import {
   checkSaveKey,
   clearDraft,
+  clearMedia,
+  deleteMedia,
   fetchPublishedCatalog,
+  loadAllMedia,
   probeHosting,
   publishCatalog,
   readDraft,
   readSaveKey,
+  storeMedia,
   storeSaveKey,
   writeDraft,
 } from "@/lib/data";
-import { cloneProject, isDeskProject, isProjectShape, validateProject, type Issue } from "@/lib/project";
+import { cloneProject, isDeskProject, isProjectShape, projectMediaSrcs, validateProject, type Issue } from "@/lib/project";
 
 export type CatalogValue = {
   ready: boolean;
@@ -35,7 +39,7 @@ export type CatalogValue = {
   removeProject: (id: string) => void;
   importProject: (file: File) => Promise<void>;
   resetDraft: () => void;
-  rememberFile: (src: string, file: File) => void;
+  rememberFile: (src: string, file: File) => Promise<void>;
   previewFor: (src: string) => string | undefined;
   exportProject: (project: Project) => Promise<void>;
   exportAll: () => Promise<void>;
@@ -74,13 +78,14 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       else setHosting(probe.configured ? "ready" : "setup");
     });
     fetchPublishedCatalog()
-      .then(({ index: site, projects: files }) => {
+      .then(async ({ index: site, projects: files }) => {
         const publishedFiles = files.filter(isDeskProject);
         setIndex(site);
         indexRef.current = site;
         setPublished(publishedFiles);
         const draft = readDraft();
         const draftProjects = draft?.projects?.filter(isDeskProject);
+        const currentProjects = draftProjects?.length ? draftProjects : publishedFiles;
         if (draftProjects?.length) {
           projectsRef.current = draftProjects;
           setProjects(draftProjects);
@@ -92,6 +97,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
           originRef.current = site.publicOrigin || "";
         }
         setOriginState(originRef.current);
+        await restoreMedia(currentProjects);
         setReady(true);
       })
       .catch((reason: unknown) => {
@@ -130,10 +136,14 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     const snapshot = projectsRef.current;
     try {
       const files = new Map(pending.current);
-      await publishCatalog(site, snapshot, files, key);
+      const result = await publishCatalog(site, snapshot, files, key);
+      if (result === "stale") {
+        scheduleSave();
+        return;
+      }
       if (projectsRef.current !== snapshot) return;
-      for (const src of files.keys()) pending.current.delete(src);
-      setPendingCount(pending.current.size);
+      forgetFiles([...files.keys()]);
+      void deleteMedia([...files.keys()]);
       clearDraft();
       setPublished(snapshot.map((project) => cloneProject(project)));
       setDirty(false);
@@ -142,6 +152,38 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     } catch (reason) {
       setSaveState("error");
       setSaveMessage(reason instanceof Error ? reason.message : "Сайт не сохранил изменения.");
+    }
+  }
+
+  function forgetFiles(srcList: string[]) {
+    srcList.forEach((src) => {
+      const preview = previews.current.get(src);
+      if (preview) URL.revokeObjectURL(preview);
+      previews.current.delete(src);
+      pending.current.delete(src);
+    });
+    setPendingCount(pending.current.size);
+  }
+
+  async function restoreMedia(currentProjects: Project[]) {
+    try {
+      const stored = await loadAllMedia();
+      const used = new Set(currentProjects.flatMap(projectMediaSrcs));
+      const orphan: string[] = [];
+      for (const [src, file] of stored) {
+        if (!used.has(src)) {
+          orphan.push(src);
+          continue;
+        }
+        pending.current.set(src, file);
+        const previous = previews.current.get(src);
+        if (previous) URL.revokeObjectURL(previous);
+        previews.current.set(src, URL.createObjectURL(file));
+      }
+      setPendingCount(pending.current.size);
+      if (orphan.length) await deleteMedia(orphan);
+    } catch {
+      // IndexedDB may be unavailable; the JSON draft still loads.
     }
   }
 
@@ -223,16 +265,21 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     },
     resetDraft: () => {
       clearDraft();
+      forgetFiles([...pending.current.keys()]);
+      void clearMedia();
       setProjects(published.map((item) => cloneProject(item)));
       originRef.current = index?.publicOrigin || "";
       setOriginState(originRef.current);
       setDirty(false);
       setIssues([]);
     },
-    rememberFile: (src, file) => {
+    rememberFile: async (src, file) => {
       pending.current.set(src, file);
+      const previous = previews.current.get(src);
+      if (previous) URL.revokeObjectURL(previous);
       previews.current.set(src, URL.createObjectURL(file));
       setPendingCount(pending.current.size);
+      await storeMedia(src, file);
     },
     previewFor: (src) => previews.current.get(src),
     exportProject: async (project) => {

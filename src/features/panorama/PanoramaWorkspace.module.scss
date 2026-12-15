@@ -111,7 +111,23 @@
   max-width: calc(100% - 24px);
 }
 .points { top: 10px; left: 10px; }
-.dates { top: 10px; right: 10px; }
+.dates { top: 10px; right: 10px; min-width: 0; }
+.dateLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dateLabel select {
+  min-width: 148px;
+  max-width: 240px;
+  min-height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: white;
+  color: var(--ink);
+  padding: 0 8px;
+}
 .points button, .dates button, .viewerLayers button, .zoom button, .plan header button, .planAdd {
   border: 0;
   background: transparent;
@@ -141,6 +157,22 @@
   box-shadow: var(--shadow);
 }
 .planLarge { width: min(460px, calc(100% - 24px)); }
+.planActions { display: flex; gap: 4px; flex: none; }
+.planShow {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  bottom: 52px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
 .plan header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .plan header strong, .planHere { display: block; }
 .planHere { margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--brand); }
@@ -336,11 +368,10 @@
     right: 8px;
     width: auto;
     max-width: none;
-    overflow-x: auto;
-    flex-wrap: nowrap;
   }
   .points { top: 8px; }
   .dates { top: 54px; }
+  .dateLabel select { max-width: none; width: 100%; }
 }
 
 @media (max-width: 960px) {

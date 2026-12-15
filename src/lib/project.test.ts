@@ -13,6 +13,7 @@ import {
   layerState,
   listCaptures,
   patchProject,
+  projectMediaSrcs,
   validateProject,
 } from "./project";
 import type { Project } from "./types";
@@ -101,6 +102,13 @@ describe("project contracts", () => {
   it("reads capture date from a file name", () => {
     expect(captureDateFromFileName("pano_2026-11-09.jpg", new Date("2020-01-01"))).toBe("2026-11-09");
     expect(captureDateFromFileName("plain.jpg", new Date("2020-01-02T12:00:00Z"))).toBe("2020-01-02");
+  });
+
+  it("collects media paths from a project", () => {
+    const project = sample();
+    project.floors[0].plan = "/plans/floor-1.png";
+    project.rooms[0].points[0].annotations[0].mediaUrl = "/images/shot.jpg";
+    expect(projectMediaSrcs(project)).toEqual(["/plans/floor-1.png", "/panoramas/a.jpg", "/images/shot.jpg"]);
   });
 
   it("flags a capture without a file", () => {

@@ -25,6 +25,25 @@ export function captureDateFromFileName(name: string, now = new Date()) {
   return parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : now.toISOString().slice(0, 10);
 }
 
+export function projectMediaSrcs(project: Project): string[] {
+  const srcs: string[] = [];
+  for (const floor of project.floors) {
+    if (floor.plan) srcs.push(floor.plan);
+  }
+  for (const room of project.rooms) {
+    for (const image of room.images) srcs.push(image.src);
+    for (const point of room.points) {
+      for (const capture of point.captures) {
+        if (capture.src) srcs.push(capture.src);
+      }
+      for (const item of point.annotations) {
+        if (item.mediaUrl) srcs.push(item.mediaUrl);
+      }
+    }
+  }
+  return srcs;
+}
+
 export type Issue = { level: "error" | "warn"; message: string };
 
 function isVec3(value: unknown): boolean {

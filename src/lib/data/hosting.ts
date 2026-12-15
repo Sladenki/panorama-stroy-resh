@@ -37,7 +37,12 @@ export async function checkSaveKey(key: string) {
   return { ok: response.ok && Boolean(data?.ok), message: data?.error || "Сайт не принял пароль." };
 }
 
-export async function publishCatalog(index: SiteIndex, projects: Project[], files: Map<string, File>, key: string) {
+export async function publishCatalog(
+  index: SiteIndex,
+  projects: Project[],
+  files: Map<string, File>,
+  key: string,
+): Promise<"ok" | "stale"> {
   const body = new FormData();
   body.append("key", key);
   body.append("index", JSON.stringify({
@@ -54,8 +59,9 @@ export async function publishCatalog(index: SiteIndex, projects: Project[], file
   });
   const response = await fetch("/save.php", { method: "POST", body });
   const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; stale?: boolean } | null;
-  if (data?.stale) return;
+  if (data?.stale) return "stale";
   if (!response.ok || !data?.ok) {
     throw new Error(data?.error || "Сайт не сохранил изменения.");
   }
+  return "ok";
 }

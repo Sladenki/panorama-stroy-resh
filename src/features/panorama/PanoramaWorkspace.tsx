@@ -41,7 +41,7 @@ export function PanoramaWorkspace({
   initialLayer?: LayerId | null;
   onProjectChange?: (project: Project) => void;
   onOpenRoom?: (roomId: string) => void;
-  onRememberFile?: (src: string, file: File) => void;
+  onRememberFile?: (src: string, file: File) => void | Promise<void>;
   previewFor?: (src: string) => string | undefined;
 }) {
   const room = project.rooms.find((item) => item.id === roomId) || project.rooms[0];
@@ -69,7 +69,7 @@ export function PanoramaWorkspace({
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [addingPin, setAddingPin] = useState(false);
-  const [planLarge, setPlanLarge] = useState(false);
+  const [planMode, setPlanMode] = useState<"hidden" | "compact" | "large">("compact");
   const [photosOpen, setPhotosOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
@@ -479,10 +479,16 @@ export function PanoramaWorkspace({
     if (capture.procedural) {
       apply(proceduralTexture(capture.procedural));
     } else if (capture.src) {
-      const url = localPreview[capture.src] || previewForRef.current?.(capture.src) || capture.src;
+      const src = capture.src;
+      const url = localPreview[src] || previewForRef.current?.(src) || src;
       const loader = new THREE.TextureLoader();
+      if (url.startsWith("blob:") || url.startsWith("data:")) loader.setCrossOrigin("");
       loader.load(url, apply, undefined, () => {
-        if (!cancelled) setLoadError("Не удалось загрузить панораму. Проверьте, что файл лежит на хостинге по пути из JSON.");
+        if (cancelled) return;
+        const local = Boolean(localPreview[src] || previewForRef.current?.(src));
+        setLoadError(local
+          ? "Не удалось прочитать файл панорамы."
+          : "Файл панорамы ещё не на сайте. Добавленный снимок хранится в этом браузере — если сообщение осталось после обновления, загрузите фото ещё раз.");
       });
     } else {
       material.map?.dispose();
@@ -536,7 +542,7 @@ export function PanoramaWorkspace({
     if (hotspot.file) {
       const ext = hotspot.file.name.match(/\.[a-z0-9]+$/i)?.[0] || "";
       mediaUrl = `/images/${project.id}/${room.id}/${crypto.randomUUID()}${ext}`;
-      onRememberFile?.(mediaUrl, hotspot.file);
+      void onRememberFile?.(mediaUrl, hotspot.file);
       const url = URL.createObjectURL(hotspot.file);
       setLocalPreview((current) => ({ ...current, [mediaUrl]: url }));
     }
@@ -556,14 +562,13 @@ export function PanoramaWorkspace({
     commitAnnotations();
   }
 
-  function addCapture(file: File) {
+  async function addCapture(file: File) {
     if (!room || !point || !onProjectChange) return;
     const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
     const now = new Date();
     const date = captureDateFromFileName(file.name, now);
     const id = `${date}-${point.captures.length + 1}`;
     const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
-    onRememberFile?.(src, file);
     const url = URL.createObjectURL(file);
     setLocalPreview((current) => ({ ...current, [src]: url }));
     mutateProject((draft) => {
@@ -571,7 +576,12 @@ export function PanoramaWorkspace({
       target?.captures.push({ id, date, label: date.split("-").reverse().join("."), src });
     });
     setCaptureId(id);
-    notify("Съёмка добавлена в черновик. Скачайте JSON и сам файл, затем загрузите оба на хостинг.");
+    try {
+      await onRememberFile?.(src, file);
+      notify("Съёмка сохранена в этом браузере. На хостинге с PHP файл уйдёт на сайт сам.");
+    } catch {
+      notify("Съёмка добавлена, но файл может пропасть после обновления страницы.");
+    }
   }
 
   function addRoomAt(x: number, y: number) {
@@ -662,7 +672,7 @@ export function PanoramaWorkspace({
                 + Фото 360°
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file) addCapture(file);
+                  if (file) void addCapture(file);
                   event.target.value = "";
                 }} />
               </label>
@@ -708,7 +718,7 @@ export function PanoramaWorkspace({
             if (mode !== "editor") return;
             event.preventDefault();
             const file = event.dataTransfer.files?.[0];
-            if (file) addCapture(file);
+            if (file) void addCapture(file);
           }}
         >
           <div className={styles.points}>
@@ -719,13 +729,24 @@ export function PanoramaWorkspace({
             ))}
           </div>
           <div className={styles.dates}>
-            <span>Съёмка</span>
-            {point?.captures.map((item) => (
-              <button key={item.id} type="button" className={item.id === capture?.id ? styles.dateOn : ""} onClick={() => setCaptureId(item.id)}>
-                {item.label}{item.time ? ` · ${item.time}` : ""}
-              </button>
-            ))}
-            {!point?.captures.length && <em>нет фото</em>}
+            <label className={styles.dateLabel}>
+              <span>Съёмка</span>
+              {point?.captures.length ? (
+                <select
+                  value={capture?.id || ""}
+                  aria-label="Дата съёмки"
+                  onChange={(event) => setCaptureId(event.target.value)}
+                >
+                  {point.captures.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}{item.time ? ` · ${item.time}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <em>нет фото</em>
+              )}
+            </label>
           </div>
           <div ref={mountRef} className={styles.mount} />
           <svg className={styles.overlay}>
@@ -748,13 +769,21 @@ export function PanoramaWorkspace({
               ))}
             </div>
           )}
-          <div className={`${styles.plan} ${planLarge ? styles.planLarge : ""}`}>
+          {planMode === "hidden" ? (
+          <button type="button" className={styles.planShow} onClick={() => setPlanMode("compact")}>План</button>
+          ) : (
+          <div className={`${styles.plan} ${planMode === "large" ? styles.planLarge : ""}`}>
             <header>
               <div>
                 <strong>{floor?.title || "План"}</strong>
                 {room && <em className={styles.planHere}>Сейчас: {room.title}</em>}
               </div>
-              <button type="button" onClick={() => setPlanLarge((value) => !value)}>{planLarge ? "Меньше" : "Больше"}</button>
+              <div className={styles.planActions}>
+                <button type="button" onClick={() => setPlanMode(planMode === "large" ? "compact" : "large")}>
+                  {planMode === "large" ? "Меньше" : "Больше"}
+                </button>
+                <button type="button" onClick={() => setPlanMode("hidden")}>Скрыть</button>
+              </div>
             </header>
             {mode === "editor" && (
               <button type="button" className={addingPin ? styles.pointOn : styles.planAdd} onClick={() => setAddingPin((value) => !value)}>
@@ -813,6 +842,7 @@ export function PanoramaWorkspace({
               })}
             </div>
           </div>
+          )}
           <p className={styles.hint}>{mode === "viewer" ? "Ведите пальцем или мышью, чтобы осмотреться" : status}</p>
         </div>
 
