@@ -11,10 +11,15 @@ export function reservedRoomIds(limit = RESERVED_ROOM_LIMIT) {
 }
 
 export function allocateRoomId(project: Project): string | null {
+  const used = new Set(project.rooms.map((room) => room.id));
   if (project.id === "zaostrovye") {
-    return reservedRoomIds().find((id) => !project.rooms.some((room) => room.id === id)) || null;
+    return reservedRoomIds().find((id) => !used.has(id)) || null;
   }
-  return `${project.id}-${crypto.randomUUID().slice(0, 8)}`;
+  for (let index = 1; index <= 99; index += 1) {
+    const id = `${project.id}-${String(index).padStart(2, "0")}`;
+    if (!used.has(id)) return id;
+  }
+  return null;
 }
 
 export function makeRoom(project: Project, floorId: string, planX: number, planY: number): Room | null {

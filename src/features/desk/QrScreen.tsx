@@ -9,7 +9,7 @@ import { downloadBlob } from "@/lib/download";
 import { readQuery } from "@/lib/query";
 
 export function QrScreen() {
-  const { projects, origin, setOrigin } = useCatalog();
+  const { projects, origin } = useCatalog();
   const [projectId, setProjectId] = useState("zaostrovye");
   const [roomId, setRoomId] = useState("");
   const [images, setImages] = useState<Record<string, string>>({});
@@ -70,11 +70,7 @@ export function QrScreen() {
           <h2>QR-коды для листов</h2>
           <p className={styles.note}>Код открывает публичную страницу помещения. Редактор по нему не открывается, число сканирований без сервера не считается.</p>
         </div>
-        <a className={styles.quiet} href={`/space/${project.rooms[0]?.id || ""}/`}>Режим заказчика</a>
       </div>
-      <label className={styles.field}>Адрес сайта, который попадёт в код
-        <input value={origin} placeholder={typeof window !== "undefined" ? window.location.origin : "https://domain.ru"} onChange={(event) => setOrigin(event.target.value)} />
-      </label>
       <label className={styles.field}>Объект
         <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
           {projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
@@ -91,7 +87,6 @@ export function QrScreen() {
             <div>
               <strong>{room.title}</strong>
               {room.id === roomId ? <span className={styles.qrMark}>Эта панорама</span> : null}
-              <span className={styles.sub}>{room.id}</span>
               <span className={styles.sub}>{absoluteRoomUrl(origin, room.id)}</span>
               <div className={styles.actions}>
                 <button type="button" onClick={() => download(room.id, room.title, "png")}>PNG</button>

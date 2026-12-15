@@ -589,7 +589,9 @@ export function PanoramaWorkspace({
     const floor = project.floors.find((item) => item.id === room.floorId) || project.floors[0];
     const nextRoom = makeRoom(project, floor?.id || room.floorId, x, y);
     if (!nextRoom) {
-      notify("Свободные адреса zao-01 … zao-48 закончились. Для нового адреса нужна повторная сборка сайта.");
+      notify(project.id === "zaostrovye"
+        ? "Свободные адреса zao-01 … zao-48 закончились. Для нового адреса нужна повторная сборка сайта."
+        : "Не удалось выдать адрес помещению.");
       return;
     }
     mutateProject((draft) => {

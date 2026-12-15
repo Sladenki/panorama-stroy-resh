@@ -49,9 +49,13 @@ describe("reserved room ids", () => {
     expect(allocateRoomId(project)).toBeNull();
   });
 
-  it("uses a project-prefixed id outside zaostrovye", () => {
-    const id = allocateRoomId({ ...empty, id: "other" });
-    expect(id?.startsWith("other-")).toBe(true);
+  it("uses sequential project-prefixed ids outside zaostrovye", () => {
+    const project = { ...empty, id: "other" };
+    expect(allocateRoomId(project)).toBe("other-01");
+    expect(allocateRoomId({
+      ...project,
+      rooms: [{ id: "other-01", num: 1, title: "1", floorId: "f", planX: 0, planY: 0, points: [], images: [] }],
+    })).toBe("other-02");
   });
 
   it("builds a room with a capture point on the given floor", () => {

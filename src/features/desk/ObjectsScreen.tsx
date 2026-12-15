@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { useCatalog } from "@/features/catalog";
 import { latestProjectDate, formatRuDate } from "@/lib/project";
+import { allocateProjectId } from "@/lib/slug";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
@@ -40,7 +41,7 @@ export function ObjectsScreen() {
       updateProject({ ...current, title: name, subtitle: draft.subtitle.trim() });
     } else {
       updateProject({
-        id: `object-${Date.now().toString(36)}`,
+        id: allocateProjectId(name, projects.map((item) => item.id)),
         title: name,
         subtitle: draft.subtitle.trim(),
         meta: "",
