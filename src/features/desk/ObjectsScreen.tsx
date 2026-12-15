@@ -19,9 +19,7 @@ const FILTERS: { id: "all" | ProjectStatus; label: string }[] = [
 export function ObjectsScreen() {
   const { projects, updateProject, removeProject, issues, ready } = useCatalog();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState("");
-  const [subtitle, setSubtitle] = useState("");
+  const [draft, setDraft] = useState<{ id?: string; title: string; subtitle: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
   const counts = useMemo(() => ({
     all: projects.length,
@@ -32,24 +30,29 @@ export function ObjectsScreen() {
   }), [projects]);
   const visible = projects.filter((project) => filter === "all" || project.status === filter);
 
-  function createObject() {
-    const name = title.trim();
+  function saveDraft() {
+    if (!draft) return;
+    const name = draft.title.trim();
     if (!name) return;
-    updateProject({
-      id: `object-${Date.now().toString(36)}`,
-      title: name,
-      subtitle: subtitle.trim(),
-      meta: "",
-      status: "active",
-      progress: { eom: 0, vk: 0, ov: 0 },
-      floors: [{ id: "floor-1", title: "План 1 этажа", plan: null }],
-      rooms: [],
-      remarks: [],
-      documents: [],
-    });
-    setTitle("");
-    setSubtitle("");
-    setCreating(false);
+    if (draft.id) {
+      const current = projects.find((item) => item.id === draft.id);
+      if (!current) return;
+      updateProject({ ...current, title: name, subtitle: draft.subtitle.trim() });
+    } else {
+      updateProject({
+        id: `object-${Date.now().toString(36)}`,
+        title: name,
+        subtitle: draft.subtitle.trim(),
+        meta: "",
+        status: "active",
+        progress: { eom: 0, vk: 0, ov: 0 },
+        floors: [{ id: "floor-1", title: "План 1 этажа", plan: null }],
+        rooms: [],
+        remarks: [],
+        documents: [],
+      });
+    }
+    setDraft(null);
   }
 
   function setStatus(project: Project, status: ProjectStatus) {
@@ -61,7 +64,7 @@ export function ObjectsScreen() {
       {issues.filter((item) => item.level === "error").map((item) => <p key={item.message} className={styles.warn}>{item.message}</p>)}
       <div className={styles.pageTitle}>
         <h2>Объекты</h2>
-        <button type="button" className={styles.addBtn} onClick={() => setCreating(true)}>+ Новый объект</button>
+        <button type="button" className={styles.addBtn} onClick={() => setDraft({ title: "", subtitle: "" })}>+ Новый объект</button>
       </div>
       <div className={styles.filters}>
         {FILTERS.map((item) => (
@@ -92,6 +95,13 @@ export function ObjectsScreen() {
               <td>
                 <div className={styles.rowActions}>
                   <StatusMenu value={project.status} onChange={(status) => setStatus(project, status)} />
+                  <button
+                    type="button"
+                    className={styles.textBtn}
+                    onClick={() => setDraft({ id: project.id, title: project.title, subtitle: project.subtitle })}
+                  >
+                    Изменить
+                  </button>
                   <button type="button" className={styles.iconBtn} aria-label={`Удалить «${project.title}»`} onClick={() => setPendingDelete(project)}>
                     <span className={styles.trashIcon} />
                   </button>
@@ -102,19 +112,19 @@ export function ObjectsScreen() {
         </tbody>
       </table>
       )}
-      {creating && (
-        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false); }}>
-          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); createObject(); }}>
-            <h3>Новый объект</h3>
+      {draft && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setDraft(null); }}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveDraft(); }}>
+            <h3>{draft.id ? "Изменить объект" : "Новый объект"}</h3>
             <label className={styles.field}>Название
-              <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} required />
+              <input autoFocus value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} required />
             </label>
             <label className={styles.field}>Подпись
-              <input value={subtitle} onChange={(event) => setSubtitle(event.target.value)} placeholder="Необязательно" />
+              <input value={draft.subtitle} onChange={(event) => setDraft({ ...draft, subtitle: event.target.value })} placeholder="Необязательно" />
             </label>
             <div className={styles.dialogActions}>
-              <button type="button" className={styles.quiet} onClick={() => setCreating(false)}>Отмена</button>
-              <button type="submit" className={styles.primary} disabled={!title.trim()}>Создать</button>
+              <button type="button" className={styles.quiet} onClick={() => setDraft(null)}>Отмена</button>
+              <button type="submit" className={styles.primary} disabled={!draft.title.trim()}>{draft.id ? "Сохранить" : "Создать"}</button>
             </div>
           </form>
         </div>
