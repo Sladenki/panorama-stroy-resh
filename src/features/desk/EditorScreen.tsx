@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SaveBar, useCatalog } from "@/features/catalog";
 import { PanoramaWorkspace } from "@/features/panorama";
@@ -34,7 +35,15 @@ export function EditorScreen() {
   }, [catalog.ready, catalog.projects, queryReady]);
 
   if (!catalog.ready || !queryReady) return <p style={{ padding: 24 }}>Читаем каталог…</p>;
-  if (!project || !roomId) return <p style={{ padding: 24 }}>В объекте пока нет помещений. Добавьте точку на плане в карточке объекта.</p>;
+  if (!project || !roomId) {
+    return (
+      <main style={{ padding: 24 }}>
+        <p>В объекте пока нет помещений.</p>
+        <p>Откройте карточку, вкладка «Планы»: загрузите чертёж и поставьте точку, затем загрузите фото 360°.</p>
+        {project ? <p><Link href={`/admin/object/?id=${project.id}`}>К карточке объекта</Link></p> : null}
+      </main>
+    );
+  }
 
   return (
     <div className={styles.page}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateRoomId, reservedRoomId, reservedRoomIds, RESERVED_ROOM_LIMIT } from "./rooms";
+import { allocateRoomId, makeRoom, reservedRoomId, reservedRoomIds, RESERVED_ROOM_LIMIT } from "./rooms";
 import type { Project } from "./types";
 
 const empty: Project = {
@@ -52,5 +52,14 @@ describe("reserved room ids", () => {
   it("uses a project-prefixed id outside zaostrovye", () => {
     const id = allocateRoomId({ ...empty, id: "other" });
     expect(id?.startsWith("other-")).toBe(true);
+  });
+
+  it("builds a room with a capture point on the given floor", () => {
+    const room = makeRoom({ ...empty, id: "other" }, "floor-1", 40, 60);
+    expect(room?.floorId).toBe("floor-1");
+    expect(room?.planX).toBe(40);
+    expect(room?.planY).toBe(60);
+    expect(room?.points).toHaveLength(1);
+    expect(room?.points[0].captures).toEqual([]);
   });
 });

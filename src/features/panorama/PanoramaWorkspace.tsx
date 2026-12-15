@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
 import { LAYER_META } from "@/lib/types";
 import { activePoint, captureDateFromFileName, patchProject } from "@/lib/project";
-import { allocateRoomId } from "@/lib/rooms";
+import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
 import { proceduralTexture } from "./procedural";
 import styles from "./PanoramaWorkspace.module.scss";
@@ -587,26 +587,17 @@ export function PanoramaWorkspace({
   function addRoomAt(x: number, y: number) {
     if (!room) return;
     const floor = project.floors.find((item) => item.id === room.floorId) || project.floors[0];
-    const id = allocateRoomId(project);
-    if (!id) {
+    const nextRoom = makeRoom(project, floor?.id || room.floorId, x, y);
+    if (!nextRoom) {
       notify("Свободные адреса zao-01 … zao-48 закончились. Для нового адреса нужна повторная сборка сайта.");
       return;
     }
     mutateProject((draft) => {
-      draft.rooms.push({
-        id,
-        num: draft.rooms.length + 1,
-        title: `Помещение ${draft.rooms.length + 1}`,
-        floorId: floor?.id || room.floorId,
-        planX: x,
-        planY: y,
-        images: [],
-        points: [{ id: `${id}-p1`, title: "Точка 1", captures: [], annotations: [] }],
-      });
+      draft.rooms.push(nextRoom);
     });
     setAddingPin(false);
-    onOpenRoom?.(id);
-    notify(`Создано ${id}. Загрузите панораму и экспортируйте JSON.`);
+    onOpenRoom?.(nextRoom.id);
+    notify(`Создано ${nextRoom.id}. Загрузите панораму кнопкой «+ Фото 360°».`);
   }
 
   const floor = project.floors.find((item) => item.id === room?.floorId) || project.floors[0];
@@ -798,7 +789,14 @@ export function PanoramaWorkspace({
                 addRoomAt(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
               }}
             >
-              {floor?.plan ? <img src={floor.plan} alt={floor.title} /> : <div className={styles.planEmpty}>План не загружен</div>}
+              {floor?.plan ? (
+                <img
+                  src={localPreview[floor.plan] || previewFor?.(floor.plan) || floor.plan}
+                  alt={floor.title}
+                />
+              ) : (
+                <div className={styles.planEmpty}>План не загружен</div>
+              )}
               {floorRooms.map((item) => {
                 const here = item.id === room?.id;
                 return (

@@ -6,6 +6,7 @@ import styles from "@/components/layout/AdminShell.module.scss";
 import { useCatalog } from "@/features/catalog";
 import { annotationCount, formatRuDate, latestCapture, layerState, listCaptures, patchProject } from "@/lib/project";
 import { readQuery } from "@/lib/query";
+import { makeRoom } from "@/lib/rooms";
 import { STATUS_LABEL, type LayerId, type Project } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
@@ -14,8 +15,9 @@ const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", 
 export function ObjectScreen() {
   const { projects, updateProject, removeProject, rememberFile, previewFor } = useCatalog();
   const [projectId, setProjectId] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Помещения");
+  const [tabChoice, setTabChoice] = useState<(typeof TABS)[number] | null>(null);
   const [floorId, setFloorId] = useState("");
+  const [addingPin, setAddingPin] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
@@ -26,12 +28,23 @@ export function ObjectScreen() {
   if (!projectId) return <p>Загрузка…</p>;
   if (!project) return <p>Объект не найден в каталоге.</p>;
 
+  const tab = tabChoice ?? (project.rooms.length === 0 ? "Планы" : "Помещения");
   const floor = project.floors.find((item) => item.id === floorId) || project.floors[0];
   const rooms = project.rooms.filter((room) => !floor || room.floorId === floor.id);
 
   function patch(change: (draft: Project) => void) {
     if (!project) return;
     updateProject(patchProject(project, change));
+  }
+
+  function addRoomAt(x: number, y: number) {
+    if (!project || !floor) return;
+    const room = makeRoom(project, floor.id, x, y);
+    if (!room) return;
+    patch((draft) => {
+      draft.rooms.push(room);
+    });
+    setAddingPin(false);
   }
 
   return (
@@ -51,7 +64,7 @@ export function ObjectScreen() {
         </div>
       </div>
       <div className={styles.tabs}>
-        {TABS.map((item) => <button key={item} type="button" className={`${styles.tab} ${tab === item ? styles.on : ""}`} onClick={() => setTab(item)}>{item}</button>)}
+        {TABS.map((item) => <button key={item} type="button" className={`${styles.tab} ${tab === item ? styles.on : ""}`} onClick={() => setTabChoice(item)}>{item}</button>)}
       </div>
       {tab === "Обзор" && (
         <div className={styles.card}>
@@ -65,7 +78,9 @@ export function ObjectScreen() {
         </div>
       )}
       {tab === "Помещения" && (
-        <div className={styles.grid}>
+        project.rooms.length === 0 ? (
+          <p className={styles.empty}>Помещений пока нет. Откройте вкладку «Планы», загрузите чертёж и поставьте точку.</p>
+        ) : (
           <div className={styles.card}>
             <table className={styles.table}>
               <thead>
@@ -88,15 +103,12 @@ export function ObjectScreen() {
             </table>
             <p className={styles.note}>● готово — есть разметка слоя. ○ в работе — есть панорама. ○ нет данных — пустая точка.</p>
           </div>
-          <div>
-            <PlanCard projectId={project.id} floorTitle={floor?.title || "План"} plan={floor?.plan || null} preview={floor?.plan ? previewFor(floor.plan) : undefined} rooms={rooms} />
-          </div>
-        </div>
+        )
       )}
       {tab === "Планы" && (
         <div className={styles.card}>
           <div className={styles.filters}>
-            {project.floors.map((item) => <button key={item.id} type="button" className={item.id === floor?.id ? styles.on : ""} onClick={() => setFloorId(item.id)}>{item.title}</button>)}
+            {project.floors.map((item) => <button key={item.id} type="button" className={item.id === floor?.id ? styles.on : ""} onClick={() => { setFloorId(item.id); setAddingPin(false); }}>{item.title}</button>)}
           </div>
           <div className={styles.uploadRow}>
             <label className={styles.uploadBtn}>
@@ -107,16 +119,33 @@ export function ObjectScreen() {
                 if (!file || !floor) return;
                 const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".png";
                 const src = `/plans/${project.id}/${floor.id}${ext.toLowerCase()}`;
-                rememberFile(src, file);
+                void rememberFile(src, file);
                 patch((draft) => {
                   const target = draft.floors.find((item) => item.id === floor.id);
                   if (target) target.plan = src;
                 });
               }} />
             </label>
+            <button
+              type="button"
+              className={addingPin ? styles.addBtn : styles.quiet}
+              disabled={!floor?.plan}
+              onClick={() => setAddingPin((value) => !value)}
+            >
+              {addingPin ? "Кликните по плану" : "+ Точка на плане"}
+            </button>
             <span className={styles.note}>{floor?.plan ? floor.plan : "PNG или JPG"}</span>
           </div>
-          <PlanCard projectId={project.id} floorTitle={floor?.title || "План"} plan={floor?.plan || null} preview={floor?.plan ? previewFor(floor.plan) : undefined} rooms={rooms} />
+          <p className={styles.note}>Загрузите чертёж, поставьте точку на плане, затем откройте её и загрузите фото 360°.</p>
+          <PlanCard
+            projectId={project.id}
+            floorTitle={floor?.title || "План"}
+            plan={floor?.plan || null}
+            preview={floor?.plan ? previewFor(floor.plan) : undefined}
+            rooms={rooms}
+            adding={addingPin}
+            onAddRoom={addRoomAt}
+          />
         </div>
       )}
       {tab === "Съёмки" && <CaptureList projectId={project.id} />}
@@ -139,16 +168,44 @@ export function ObjectScreen() {
   );
 }
 
-function PlanCard({ projectId, floorTitle, plan, preview, rooms }: { projectId: string; floorTitle: string; plan: string | null; preview?: string; rooms: { id: string; num: number; title: string; planX: number; planY: number }[] }) {
+function PlanCard({
+  projectId,
+  floorTitle,
+  plan,
+  preview,
+  rooms,
+  adding = false,
+  onAddRoom,
+}: {
+  projectId: string;
+  floorTitle: string;
+  plan: string | null;
+  preview?: string;
+  rooms: { id: string; num: number; title: string; planX: number; planY: number }[];
+  adding?: boolean;
+  onAddRoom?: (x: number, y: number) => void;
+}) {
   return (
-    <div className={styles.card}>
-      <strong>{floorTitle}</strong>
-      <div className={styles.planBox}>
-        {plan ? <img src={preview || plan} alt={floorTitle} /> : <div className={styles.note}>План не загружен</div>}
-        {rooms.map((room) => (
-          <Link key={room.id} href={`/admin/editor/?project=${projectId}&room=${room.id}`} className={styles.pin} style={{ left: `${room.planX}%`, top: `${room.planY}%` }}>{room.num}</Link>
-        ))}
-      </div>
+    <div
+      className={`${styles.planBox} ${adding ? styles.planBoxAdding : ""}`}
+      onClick={(event) => {
+        if (!adding || !plan || !onAddRoom) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        onAddRoom(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
+      }}
+    >
+      {plan ? <img src={preview || plan} alt={floorTitle} /> : <div className={styles.planEmpty}>Сначала загрузите чертёж</div>}
+      {rooms.map((room) => (
+        <Link
+          key={room.id}
+          href={`/admin/editor/?project=${projectId}&room=${room.id}`}
+          className={styles.pin}
+          style={{ left: `${room.planX}%`, top: `${room.planY}%` }}
+          onClick={(event) => { if (adding) event.preventDefault(); event.stopPropagation(); }}
+        >
+          {room.num}
+        </Link>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Project } from "@/lib/types";
+import type { Project, Room } from "@/lib/types";
 
 export const RESERVED_ROOM_LIMIT = 48;
 
@@ -15,4 +15,19 @@ export function allocateRoomId(project: Project): string | null {
     return reservedRoomIds().find((id) => !project.rooms.some((room) => room.id === id)) || null;
   }
   return `${project.id}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+export function makeRoom(project: Project, floorId: string, planX: number, planY: number): Room | null {
+  const id = allocateRoomId(project);
+  if (!id) return null;
+  return {
+    id,
+    num: project.rooms.length + 1,
+    title: `Помещение ${project.rooms.length + 1}`,
+    floorId,
+    planX,
+    planY,
+    images: [],
+    points: [{ id: `${id}-p1`, title: "Точка 1", captures: [], annotations: [] }],
+  };
 }
