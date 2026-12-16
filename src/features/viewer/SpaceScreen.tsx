@@ -37,10 +37,6 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
           nextProject = found.project;
         }
         if (cancelled || !nextProject) return;
-        setProject(nextProject);
-        if (requested && projectLayers(nextProject).some((item) => item.id === requested)) {
-          setLayer(requested);
-        }
 
         const media = await loadAllMedia();
         if (cancelled) return;
@@ -51,8 +47,13 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
           next[src] = url;
           urls.push(url);
         }
+        urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
         urlsRef.current = urls;
         setPreviews(next);
+        setProject(nextProject);
+        if (requested && projectLayers(nextProject).some((item) => item.id === requested)) {
+          setLayer(requested);
+        }
       } catch (reason: unknown) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Ошибка чтения данных");
       }

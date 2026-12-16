@@ -2,7 +2,7 @@ import type { Project, SiteIndex } from "@/lib/types";
 
 const KEY = "panorama-save-key";
 
-export type HostingProbe = { available: boolean; configured: boolean };
+export type HostingProbe = { available: boolean; configured: boolean; local: boolean };
 
 export function readSaveKey() {
   if (typeof window === "undefined") return "";
@@ -21,10 +21,10 @@ export async function probeHosting(): Promise<HostingProbe> {
   try {
     const response = await fetch("/save.php", { cache: "no-store" });
     const data = (await response.json()) as { ok?: boolean; configured?: boolean };
-    if (!response.ok || !data.ok) return { available: false, configured: false };
-    return { available: true, configured: Boolean(data.configured) };
+    if (!response.ok || !data.ok) return { available: false, configured: false, local: false };
+    return { available: true, configured: Boolean(data.configured), local: Boolean(data.local) };
   } catch {
-    return { available: false, configured: false };
+    return { available: false, configured: false, local: false };
   }
 }
 

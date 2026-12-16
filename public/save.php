@@ -136,7 +136,7 @@ if ($indexTarget === false || !putFile($indexTarget, json_encode($index, JSON_UN
 }
 
 $count = (int) ($_POST['fileCount'] ?? 0);
-if ($count > 40) {
+if ($count > 120) {
     deny('Слишком много файлов за один раз.');
 }
 for ($i = 0; $i < $count; $i++) {

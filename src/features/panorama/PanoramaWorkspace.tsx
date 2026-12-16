@@ -591,6 +591,11 @@ export function PanoramaWorkspace({
     // The WebGL session lives for the lifetime of the workspace.
   }, []);
 
+  const captureSrc = capture?.src || "";
+  const localCaptureUrl = captureSrc
+    ? localPreview[captureSrc] || previewFor?.(captureSrc)
+    : undefined;
+
   useEffect(() => {
     const material = materialRef.current;
     if (!material || !capture) {
@@ -615,13 +620,13 @@ export function PanoramaWorkspace({
       apply(proceduralTexture(capture.procedural));
     } else if (capture.src) {
       const src = capture.src;
-      const url = localPreview[src] || previewForRef.current?.(src) || src;
+      const url = localCaptureUrl || src;
+      const fromBrowser = Boolean(localCaptureUrl);
       const loader = new THREE.TextureLoader();
       if (url.startsWith("blob:") || url.startsWith("data:")) loader.setCrossOrigin("");
       loader.load(url, apply, undefined, () => {
         if (cancelled) return;
-        const local = Boolean(localPreview[src] || previewForRef.current?.(src));
-        setLoadError(local
+        setLoadError(fromBrowser
           ? "Не удалось прочитать файл панорамы."
           : "Файл панорамы ещё не на сайте. Добавленный снимок хранится в этом браузере — если сообщение осталось после обновления, загрузите фото ещё раз.");
       });
@@ -635,7 +640,7 @@ export function PanoramaWorkspace({
       cancelled = true;
       texture?.dispose();
     };
-  }, [capture, localPreview]);
+  }, [capture, localCaptureUrl]);
 
   function confirmPopover() {
     if (!popover) return;

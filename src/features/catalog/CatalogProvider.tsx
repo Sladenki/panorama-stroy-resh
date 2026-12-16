@@ -30,6 +30,7 @@ export type CatalogValue = {
   origin: string;
   pendingCount: number;
   hosting: "off" | "setup" | "ready";
+  hostingLocal: boolean;
   saveState: "idle" | "saving" | "saved" | "error";
   saveMessage: string;
   hasSaveKey: boolean;
@@ -58,6 +59,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [origin, setOriginState] = useState("");
   const [pendingCount, setPendingCount] = useState(0);
   const [hosting, setHosting] = useState<"off" | "setup" | "ready">("off");
+  const [hostingLocal, setHostingLocal] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveMessage, setSaveMessage] = useState("");
   const [hasSaveKey, setHasSaveKey] = useState(false);
@@ -74,8 +76,12 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     saveKeyRef.current = readSaveKey();
     setHasSaveKey(Boolean(saveKeyRef.current));
     probeHosting().then((probe) => {
+      setHostingLocal(Boolean(probe.local));
       if (!probe.available) setHosting("off");
-      else setHosting(probe.configured ? "ready" : "setup");
+      else if (probe.local) {
+        setHosting("ready");
+        setHasSaveKey(true);
+      } else setHosting(probe.configured ? "ready" : "setup");
     });
     fetchPublishedCatalog()
       .then(async ({ index: site, projects: files }) => {
@@ -123,7 +129,8 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   async function pushRemote() {
     const site = indexRef.current;
     const key = saveKeyRef.current;
-    if (!site || hosting !== "ready" || !key) return;
+    if (!site || hosting !== "ready") return;
+    if (!key && !hostingLocal) return;
     const nextProjects = projectsRef.current;
     const errors = nextProjects.flatMap((project) => validateProject(project).filter((item) => item.level === "error"));
     if (errors.length) {
@@ -148,7 +155,9 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       setPublished(snapshot.map((project) => cloneProject(project)));
       setDirty(false);
       setSaveState("saved");
-      setSaveMessage("Сохранено на сайте. Обновите страницу помещения, чтобы увидеть правки.");
+      setSaveMessage(hostingLocal
+        ? "Панорамы записаны в папку сайта. Ссылка «глазами заказчика» открывает эти файлы."
+        : "Сохранено на сайте. Обновите страницу помещения, чтобы увидеть правки.");
     } catch (reason) {
       setSaveState("error");
       setSaveMessage(reason instanceof Error ? reason.message : "Сайт не сохранил изменения.");
@@ -223,6 +232,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     origin,
     pendingCount,
     hosting,
+    hostingLocal,
     saveState,
     saveMessage,
     hasSaveKey,
@@ -290,7 +300,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       downloadIndex(index, projects, originRef.current);
       for (const project of projects) await exportOne(project, pending.current, originRef.current);
     },
-  }), [ready, error, index, projects, dirty, issues, origin, pendingCount, published, hosting, saveState, saveMessage, hasSaveKey]);
+  }), [ready, error, index, projects, dirty, issues, origin, pendingCount, published, hosting, hostingLocal, saveState, saveMessage, hasSaveKey]);
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
