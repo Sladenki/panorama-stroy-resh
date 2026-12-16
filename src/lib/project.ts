@@ -164,7 +164,7 @@ export function annotationCount(room: Room): number {
   return room.points.reduce((sum, point) => sum + (point.annotations?.length || 0), 0);
 }
 
-export function layerState(room: Room, layer: "eom" | "vk" | "ov"): "done" | "progress" | "empty" {
+export function layerState(room: Room, layer: string): "done" | "progress" | "empty" {
   const hasPhoto = room.points.some((point) => point.captures.some((capture) => capture.src || capture.procedural));
   const hasMark = room.points.some((point) => point.annotations?.some((item) => item.layer === layer));
   if (hasMark) return "done";

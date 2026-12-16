@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { useCatalog } from "@/features/catalog";
 import { latestProjectDate, formatRuDate } from "@/lib/project";
+import { emptyProgress } from "@/lib/layers";
 import { allocateProjectId } from "@/lib/slug";
-import type { Project, ProjectStatus } from "@/lib/types";
+import { DEFAULT_LAYERS, type Project, type ProjectStatus } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
 const FILTERS: { id: "all" | Exclude<ProjectStatus, "demo">; label: string }[] = [
@@ -44,7 +45,8 @@ export function ObjectsScreen() {
         subtitle: draft.subtitle.trim(),
         meta: "",
         status: "active",
-        progress: { eom: 0, vk: 0, ov: 0 },
+        layers: DEFAULT_LAYERS.map((layer) => ({ ...layer })),
+        progress: emptyProgress(DEFAULT_LAYERS),
         floors: [{ id: "floor-1", title: "План 1 этажа", plan: null }],
         rooms: [],
         remarks: [],

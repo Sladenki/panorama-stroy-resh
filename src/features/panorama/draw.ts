@@ -1,5 +1,4 @@
 import type { Annotation, LayerId, Vec3 } from "@/lib/types";
-import { LAYER_META } from "@/lib/types";
 
 export type ScreenPoint = { x: number; y: number; visible: boolean };
 
@@ -11,6 +10,7 @@ type Handlers = {
   locked: boolean;
   selectedId: string | null;
   visible: Record<LayerId, boolean>;
+  layerColor: (id: LayerId) => string;
   onSelect: (id: string) => void;
   onEdit: (id: string, clientX: number, clientY: number) => void;
   onTextDrag: (id: string, event: PointerEvent, angle: number, para: number, perp: number) => void;
@@ -93,7 +93,7 @@ function drawDimension(
   const len = Math.hypot(dx, dy);
   if (len < 6) return;
   const selected = state.selectedId === item.id;
-  const color = isPreview ? "#00b7c7" : selected ? "#00b7c7" : state.gost ? "#18212c" : LAYER_META[item.layer].color;
+  const color = isPreview ? "#00b7c7" : selected ? "#00b7c7" : state.gost ? "#18212c" : state.layerColor(item.layer);
   let angle = Math.atan2(dy, dx) * (180 / Math.PI);
   if (angle > 90) angle -= 180;
   if (angle < -90) angle += 180;
@@ -228,7 +228,7 @@ function drawCallout(
   state: Handlers,
 ) {
   const selected = state.selectedId === item.id;
-  const color = isPreview ? "#00b7c7" : selected ? "#00b7c7" : state.gost ? "#18212c" : LAYER_META[item.layer].color;
+  const color = isPreview ? "#00b7c7" : selected ? "#00b7c7" : state.gost ? "#18212c" : state.layerColor(item.layer);
   const dir = p2.x >= p1.x ? 1 : -1;
   const shelf = isPreview ? 56 : Math.max(72, item.text.length * state.fontSize * 0.55 + 18);
   const endX = p2.x + dir * shelf;
@@ -340,7 +340,7 @@ function drawMarker(container: HTMLElement, item: Annotation, point: ScreenPoint
     el.classList.add(state.gost && !selected ? "anno-label-gost" : "anno-label");
     el.style.fontSize = `${state.fontSize}px`;
     el.style.fontFamily = fontFamily(state.isocpeur);
-    if (!state.gost || selected) el.style.borderColor = selected ? "#00b7c7" : LAYER_META[item.layer].color;
+    if (!state.gost || selected) el.style.borderColor = selected ? "#00b7c7" : state.layerColor(item.layer);
     el.innerHTML = `<span>${esc(item.text)}</span>`;
     if (state.mode === "editor") {
       el.addEventListener("pointerdown", (event) => {

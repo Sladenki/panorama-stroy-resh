@@ -1,7 +1,14 @@
-export type LayerId = "eom" | "vk" | "ov";
+export type LayerId = string;
 export type ProjectStatus = "active" | "review" | "done" | "demo";
 export type MediaType = "photo" | "video" | "doc" | "scene";
 export type ToolId = "orbit" | "dimension" | "callout" | "label" | "hotspot";
+
+export type ProjectLayer = {
+  id: LayerId;
+  name: string;
+  short: string;
+  color: string;
+};
 
 export type Vec3 = { x: number; y: number; z: number };
 
@@ -81,7 +88,8 @@ export type Project = {
   subtitle: string;
   meta: string;
   status: ProjectStatus;
-  progress: { eom: number; vk: number; ov: number };
+  layers?: ProjectLayer[];
+  progress: Record<string, number>;
   floors: Floor[];
   rooms: Room[];
   remarks: Remark[];
@@ -108,8 +116,25 @@ export const STATUS_LABEL: Record<Exclude<ProjectStatus, "demo">, string> = {
   done: "Завершён",
 };
 
-export const LAYER_META: Record<LayerId, { id: LayerId; name: string; short: string; color: string }> = {
-  eom: { id: "eom", name: "Электрика (ЭОМ)", short: "ЭОМ", color: "#d97706" },
-  vk: { id: "vk", name: "Водоснабжение (ВК)", short: "ВК", color: "#0369a1" },
-  ov: { id: "ov", name: "Отопление (ОВ)", short: "ОВ", color: "#be123c" },
-};
+export const DEFAULT_LAYERS: ProjectLayer[] = [
+  { id: "eom", name: "Электрика (ЭОМ)", short: "ЭОМ", color: "#d97706" },
+  { id: "vk", name: "Водоснабжение (ВК)", short: "ВК", color: "#0369a1" },
+  { id: "ov", name: "Отопление (ОВ)", short: "ОВ", color: "#be123c" },
+];
+
+export const LAYER_META: Record<string, ProjectLayer> = Object.fromEntries(
+  DEFAULT_LAYERS.map((layer) => [layer.id, layer]),
+);
+
+export const LAYER_PALETTE = [
+  "#d97706",
+  "#0369a1",
+  "#be123c",
+  "#15803d",
+  "#7c3aed",
+  "#0f766e",
+  "#b45309",
+  "#475569",
+  "#c026d3",
+  "#1d4ed8",
+];

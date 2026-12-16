@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PanoramaWorkspace } from "@/features/panorama";
 import { fetchPublishedCatalog, findRoom, loadAllMedia, readDraft } from "@/lib/data";
+import { projectLayers } from "@/lib/layers";
 import { readQuery } from "@/lib/query";
 import type { LayerId, Project } from "@/lib/types";
 
@@ -17,21 +18,28 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     const requested = readQuery().get("layer");
-    if (requested === "eom" || requested === "vk" || requested === "ov") setLayer(requested);
-
     let cancelled = false;
     (async () => {
       try {
         const draft = readDraft();
         const draftHit = draft?.projects?.length ? findRoom(draft.projects, roomId) : null;
+        let nextProject: Project | null = null;
         if (draftHit) {
-          if (!cancelled) setProject(draftHit.project);
+          nextProject = draftHit.project;
         } else {
           const { projects } = await fetchPublishedCatalog();
           if (cancelled) return;
           const found = findRoom(projects, roomId);
-          if (!found) setMissing(true);
-          else setProject(found.project);
+          if (!found) {
+            setMissing(true);
+            return;
+          }
+          nextProject = found.project;
+        }
+        if (cancelled || !nextProject) return;
+        setProject(nextProject);
+        if (requested && projectLayers(nextProject).some((item) => item.id === requested)) {
+          setLayer(requested);
         }
 
         const media = await loadAllMedia();

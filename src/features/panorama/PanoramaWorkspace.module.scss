@@ -105,11 +105,30 @@
   min-width: 0;
 }
 .lock { border-color: var(--line); background: var(--brand-soft); }
-.layerRow, .elements header, .elements footer, .nudge { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.layersHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.layersHead p { margin: 0; }
+.layerAdd, .layerEdit, .layerRemove {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.layerAdd { color: var(--brand); font-weight: 700; }
+.layerEdit:hover, .layerRemove:hover { color: var(--ink); }
+.layerRow, .elements header, .elements footer, .nudge { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .layerRow > button:first-child {
   flex: 1;
   min-width: 0;
-  align-items: flex-start;
+  align-items: center;
   text-align: left;
   line-height: 1.3;
   background: none;
@@ -117,6 +136,11 @@
   display: flex;
   gap: 6px;
   padding: 6px 0;
+  border-radius: 4px;
+}
+.layerActive {
+  font-weight: 700;
+  color: var(--brand);
 }
 .layerSwitch, .layerSwitchOn {
   position: relative;

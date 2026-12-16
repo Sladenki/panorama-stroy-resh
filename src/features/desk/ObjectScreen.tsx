@@ -7,7 +7,8 @@ import { useCatalog } from "@/features/catalog";
 import { annotationCount, formatRuDate, latestCapture, layerState, listCaptures, patchProject } from "@/lib/project";
 import { readQuery } from "@/lib/query";
 import { makeRoom } from "@/lib/rooms";
-import { STATUS_LABEL, type LayerId, type Project } from "@/lib/types";
+import { projectLayers } from "@/lib/layers";
+import { STATUS_LABEL, type Project } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
 const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", "Акты"] as const;
@@ -84,7 +85,13 @@ export function ObjectScreen() {
           <div className={styles.card}>
             <table className={styles.table}>
               <thead>
-                <tr><th>№</th><th>Помещение</th><th>ЭОМ</th><th>ВК</th><th>ОВ</th><th>Панорама</th><th>Элементов</th></tr>
+                <tr>
+                  <th>№</th>
+                  <th>Помещение</th>
+                  {projectLayers(project).map((layer) => <th key={layer.id}>{layer.short}</th>)}
+                  <th>Панорама</th>
+                  <th>Элементов</th>
+                </tr>
               </thead>
               <tbody>
                 {project.rooms.map((room) => {
@@ -93,7 +100,7 @@ export function ObjectScreen() {
                     <tr key={room.id}>
                       <td><span className={styles.num}>{room.num}</span></td>
                       <td><Link href={`/admin/editor/?project=${project.id}&room=${room.id}`}>{room.title}</Link><span className={styles.sub}>{room.id}</span></td>
-                      {(["eom", "vk", "ov"] as LayerId[]).map((layer) => <td key={layer}><i className={`${styles.dot} ${styles[layerState(room, layer)]}`} /></td>)}
+                      {projectLayers(project).map((layer) => <td key={layer.id}><i className={`${styles.dot} ${styles[layerState(room, layer.id)]}`} title={layer.name} /></td>)}
                       <td>{capture ? `${capture.label}${capture.time ? ` · ${capture.time}` : ""}` : <span className={styles.status + " " + styles.review}>нет фото</span>}</td>
                       <td>{annotationCount(room)}</td>
                     </tr>

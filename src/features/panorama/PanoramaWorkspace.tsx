@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
-import { LAYER_META } from "@/lib/types";
+import { allocateLayerId, layerMeta, nextLayerColor, projectLayers, shortFromName, visibilityMap } from "@/lib/layers";
 import { activePoint, dateFromFileName, formatRuDate, listRoomShots, patchProject, roomShotsOnDate, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
@@ -45,17 +45,14 @@ export function PanoramaWorkspace({
   previewFor?: (src: string) => string | undefined;
 }) {
   const room = project.rooms.find((item) => item.id === roomId) || project.rooms[0];
+  const layers = projectLayers(project);
   const [pointId, setPointId] = useState(room?.points[0]?.id || "");
   const point = room ? activePoint(room, pointId) : null;
   const [captureId, setCaptureId] = useState(point?.captures.at(-1)?.id || "");
   const capture = point?.captures.find((item) => item.id === captureId) || point?.captures.at(-1);
   const [tool, setTool] = useState<ToolId>("orbit");
-  const [layer, setLayer] = useState<LayerId>(initialLayer || "eom");
-  const [visible, setVisible] = useState<Record<LayerId, boolean>>({
-    eom: !initialLayer || initialLayer === "eom",
-    vk: !initialLayer || initialLayer === "vk",
-    ov: !initialLayer || initialLayer === "ov",
-  });
+  const [layer, setLayer] = useState<LayerId>(() => initialLayer || layers[0]?.id || "eom");
+  const [visible, setVisible] = useState<Record<LayerId, boolean>>(() => visibilityMap(layers, initialLayer));
   const [gost, setGost] = useState(true);
   const [isocpeur, setIsocpeur] = useState(true);
   const [fontSize, setFontSize] = useState(16);
@@ -75,6 +72,9 @@ export function PanoramaWorkspace({
   const [pendingShots, setPendingShots] = useState<File[] | null>(null);
   const [pendingDate, setPendingDate] = useState(todayIso);
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
+  const [layerDraft, setLayerDraft] = useState<{ mode: "add" } | { mode: "rename"; id: LayerId } | null>(null);
+  const [layerName, setLayerName] = useState("");
+  const [pendingLayerDelete, setPendingLayerDelete] = useState<LayerId | null>(null);
   const captureIdRef = useRef(capture?.id || "");
   captureIdRef.current = capture?.id || "";
   const previewForRef = useRef(previewFor);
@@ -108,6 +108,16 @@ export function PanoramaWorkspace({
   propsRef.current = { project, roomId: room?.id || roomId, onProjectChange, mode };
   liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
   void annVersion;
+
+  useEffect(() => {
+    const next = projectLayers(project);
+    setVisible((current) => {
+      const map: Record<LayerId, boolean> = {};
+      for (const item of next) map[item.id] = current[item.id] ?? true;
+      return map;
+    });
+    setLayer((current) => (next.some((item) => item.id === current) ? current : next[0]?.id || current));
+  }, [project.layers, project.id]);
 
   useEffect(() => {
     if (!popover) return;
@@ -289,6 +299,7 @@ export function PanoramaWorkspace({
         locked: live.locked,
         selectedId: live.selectedId,
         visible: live.visible,
+        layerColor: (id) => layerMeta(propsRef.current.project, id).color,
         onSelect: (id) => setSelectedId(id),
         onEdit: (id, x, y) => {
           const item = annRef.current.find((entry) => entry.id === id);
@@ -718,6 +729,59 @@ export function PanoramaWorkspace({
     notify(`Создано ${nextRoom.id}. Загрузите панораму кнопкой «+ Фото 360°».`);
   }
 
+  function saveLayerDraft() {
+    const name = layerName.trim();
+    if (!name || !layerDraft) return;
+    if (layerDraft.mode === "add") {
+      mutateProject((draft) => {
+        const current = projectLayers(draft);
+        const id = allocateLayerId(name, current);
+        draft.layers = [...current, { id, name, short: shortFromName(name), color: nextLayerColor(current) }];
+        draft.progress = { ...draft.progress, [id]: 0 };
+      });
+      notify(`Раздел «${name}» добавлен`);
+    } else {
+      const id = layerDraft.id;
+      mutateProject((draft) => {
+        draft.layers = projectLayers(draft).map((item) => (
+          item.id === id ? { ...item, name, short: shortFromName(name) } : item
+        ));
+      });
+    }
+    setLayerDraft(null);
+    setLayerName("");
+  }
+
+  function askRemoveLayer(id: LayerId) {
+    if (projectLayers(project).length <= 1) {
+      notify("Нужен хотя бы один раздел");
+      return;
+    }
+    setPendingLayerDelete(id);
+  }
+
+  function confirmRemoveLayer() {
+    const id = pendingLayerDelete;
+    if (!id) return;
+    const current = projectLayers(project);
+    const fallback = current.find((item) => item.id !== id)?.id || id;
+    mutateProject((draft) => {
+      draft.layers = projectLayers(draft).filter((item) => item.id !== id);
+      if (draft.progress) {
+        const next = { ...draft.progress };
+        delete next[id];
+        draft.progress = next;
+      }
+      for (const entry of draft.rooms) {
+        for (const point of entry.points) {
+          point.annotations = point.annotations.filter((item) => item.layer !== id);
+        }
+      }
+    });
+    setLayer((active) => (active === id ? fallback : active));
+    setPendingLayerDelete(null);
+  }
+
   const floor = project.floors.find((item) => item.id === room?.floorId) || project.floors[0];
   const floorRooms = project.rooms.filter((item) => item.floorId === floor?.id);
   const selected = annRef.current.find((item) => item.id === selectedId) || null;
@@ -808,21 +872,28 @@ export function PanoramaWorkspace({
             <button type="button" className={styles.lock} onClick={() => setLocked((value) => !value)}>
               {locked ? "Концы линий зафиксированы" : "Все точки открыты"}
             </button>
-            <p>Слои</p>
-            {(Object.keys(LAYER_META) as LayerId[]).map((id) => (
-              <div key={id} className={styles.layerRow}>
-                <button type="button" onClick={() => setLayer(id)}>
-                  <i style={{ background: LAYER_META[id].color }} />
-                  {LAYER_META[id].name}
+            <div className={styles.layersHead}>
+              <p>Разделы</p>
+              <button type="button" className={styles.layerAdd} onClick={() => { setLayerDraft({ mode: "add" }); setLayerName(""); }}>+ Раздел</button>
+            </div>
+            {layers.map((item) => (
+              <div key={item.id} className={styles.layerRow}>
+                <button type="button" className={layer === item.id ? styles.layerActive : undefined} onClick={() => setLayer(item.id)}>
+                  <i style={{ background: item.color }} />
+                  {item.name}
                 </button>
+                <button type="button" className={styles.layerEdit} aria-label={`Переименовать ${item.name}`} onClick={() => { setLayerDraft({ mode: "rename", id: item.id }); setLayerName(item.name); }}>✎</button>
                 <button
                   type="button"
-                  className={visible[id] ? styles.layerSwitchOn : styles.layerSwitch}
+                  className={visible[item.id] ? styles.layerSwitchOn : styles.layerSwitch}
                   role="switch"
-                  aria-checked={visible[id]}
-                  aria-label={`Видимость слоя ${LAYER_META[id].name}`}
-                  onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))}
+                  aria-checked={Boolean(visible[item.id])}
+                  aria-label={`Видимость слоя ${item.name}`}
+                  onClick={() => setVisible((current) => ({ ...current, [item.id]: !current[item.id] }))}
                 />
+                {layers.length > 1 ? (
+                  <button type="button" className={styles.layerRemove} aria-label={`Удалить ${item.name}`} onClick={() => askRemoveLayer(item.id)}>×</button>
+                ) : null}
               </div>
             ))}
           </aside>
@@ -919,9 +990,9 @@ export function PanoramaWorkspace({
           </div>
           {mode === "viewer" && (
             <div className={styles.viewerLayers}>
-              {(Object.keys(LAYER_META) as LayerId[]).map((id) => (
-                <button key={id} type="button" className={visible[id] ? styles.layerOn : ""} onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))}>
-                  <i style={{ background: LAYER_META[id].color }} />{LAYER_META[id].short}
+              {layers.map((item) => (
+                <button key={item.id} type="button" className={visible[item.id] ? styles.layerOn : ""} onClick={() => setVisible((current) => ({ ...current, [item.id]: !current[item.id] }))}>
+                  <i style={{ background: item.color }} />{item.short}
                 </button>
               ))}
             </div>
@@ -1019,7 +1090,7 @@ export function PanoramaWorkspace({
               {shown.length === 0 && <p className={styles.empty}>На этой съёмке пока пусто</p>}
               {shown.map((item) => (
                 <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
-                  <i style={{ background: LAYER_META[item.layer].color }} />
+                  <i style={{ background: layerMeta(project, item.layer).color }} />
                   <span>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</span>
                   <button type="button" aria-label="Удалить" onClick={(event) => { event.stopPropagation(); setPendingDelete(item.id); }}>×</button>
                 </div>
@@ -1110,6 +1181,34 @@ export function PanoramaWorkspace({
         </div>
       )}
 
+      {layerDraft && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setLayerDraft(null); }}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveLayerDraft(); }}>
+            <header>
+              <h2>{layerDraft.mode === "add" ? "Новый раздел" : "Переименовать раздел"}</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setLayerDraft(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <label>Название
+                <input
+                  autoFocus
+                  value={layerName}
+                  onChange={(event) => setLayerName(event.target.value)}
+                  placeholder="Например: Вентиляция"
+                  required
+                />
+              </label>
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setLayerDraft(null)}>Отмена</button>
+              <button type="submit" className={styles.btnPrimary} disabled={!layerName.trim()}>
+                {layerDraft.mode === "add" ? "Добавить" : "Сохранить"}
+              </button>
+            </footer>
+          </form>
+        </div>
+      )}
+
       {pendingShots && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingShots(null); }}>
           <form
@@ -1159,6 +1258,28 @@ export function PanoramaWorkspace({
             </div>
             <footer>
               <button type="button" className={styles.btnGhost} onClick={() => setPendingDelete(null)}>Отмена</button>
+              <button type="submit" className={styles.btnDanger}>Удалить</button>
+            </footer>
+          </form>
+        </div>
+      )}
+
+      {pendingLayerDelete && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingLayerDelete(null); }}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); confirmRemoveLayer(); }}>
+            <header>
+              <h2>Удалить раздел?</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setPendingLayerDelete(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <p>
+                {project.rooms.some((entry) => entry.points.some((point) => point.annotations.some((item) => item.layer === pendingLayerDelete)))
+                  ? `Раздел «${layerMeta(project, pendingLayerDelete).name}» и вся разметка в нём будут удалены.`
+                  : `Раздел «${layerMeta(project, pendingLayerDelete).name}» будет удалён.`}
+              </p>
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setPendingLayerDelete(null)}>Отмена</button>
               <button type="submit" className={styles.btnDanger}>Удалить</button>
             </footer>
           </form>
