@@ -27,9 +27,9 @@ describe("catalog JSON and public URLs", () => {
     expect(findRoom(projects, "missing")).toBeNull();
   });
 
-  it("builds public room paths with a trailing slash", () => {
-    expect(roomPublicPath("zao-02")).toBe("/space/zao-02/");
-    expect(roomPublicPath("zao-02", "eom")).toBe("/space/zao-02/?layer=eom");
-    expect(absoluteRoomUrl("https://example.ru/", "zao-02")).toBe("https://example.ru/space/zao-02/");
+  it("builds public room paths via query for static export", () => {
+    expect(roomPublicPath("zao-02")).toBe("/space/?room=zao-02");
+    expect(roomPublicPath("zao-02", "eom")).toBe("/space/?room=zao-02&layer=eom");
+    expect(absoluteRoomUrl("https://example.ru/", "zao-02")).toBe("https://example.ru/space/?room=zao-02");
   });
 });

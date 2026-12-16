@@ -318,7 +318,7 @@ async function exportOne(project: Project, pending: Map<string, File>, origin: s
   downloadText(`${project.id}.json`, JSON.stringify(project, null, 2));
   const lines = [
     `Объект: ${project.title}`,
-    `Адрес для QR: ${(origin || window.location.origin).replace(/\/$/, "")}/space/<id>/`,
+    `Адрес для QR: ${(origin || window.location.origin).replace(/\/$/, "")}/space/?room=<id>`,
     `JSON положить в: /data/spaces/${project.id}.json`,
     "Файлы ниже скачаны отдельно. Имена совпадают с последними частями пути.",
   ];

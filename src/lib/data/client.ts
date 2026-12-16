@@ -63,8 +63,11 @@ export function clearDraft() {
 }
 
 export function roomPublicPath(roomId: string, layer?: string) {
-  const path = `/space/${roomId}/`;
-  return layer ? `${path}?layer=${layer}` : path;
+  // Static export cannot serve unknown /space/[id]/ paths at runtime.
+  // Query form works for draft rooms and any id without a rebuild.
+  const params = new URLSearchParams({ room: roomId });
+  if (layer) params.set("layer", layer);
+  return `/space/?${params.toString()}`;
 }
 
 export function absoluteRoomUrl(origin: string, roomId: string, layer?: string) {

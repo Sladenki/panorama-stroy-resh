@@ -37,7 +37,7 @@ export function PublicHome() {
                 {project.rooms.filter((room) => room.floorId === floor.id).map((room) => {
                   const capture = latestCapture(room);
                   return (
-                    <Link key={room.id} href={`/space/${room.id}/`} style={{ display: "flex", justifyContent: "space-between", gap: 12, background: "white", border: "1px solid var(--line)", borderRadius: 6, padding: "10px 12px" }}>
+                    <Link key={room.id} href={`/space/?room=${encodeURIComponent(room.id)}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, background: "white", border: "1px solid var(--line)", borderRadius: 6, padding: "10px 12px" }}>
                       <span><strong>{room.num}. {room.title}</strong></span>
                       <span style={{ color: "var(--muted)" }}>{capture ? capture.label : "нет фото"}</span>
                     </Link>

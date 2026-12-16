@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
+import { roomPublicPath } from "@/lib/data";
 import { allocateLayerId, layerMeta, nextLayerColor, projectLayers, shortFromName, visibilityMap } from "@/lib/layers";
 import { activePoint, dateFromFileName, formatRuDate, listRoomShots, patchProject, roomShotsOnDate, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { makeRoom } from "@/lib/rooms";
@@ -828,7 +829,7 @@ export function PanoramaWorkspace({
     if (id === room?.id) return;
     commitAnnotations();
     if (onOpenRoom) onOpenRoom(id);
-    else window.location.href = `/space/${id}/`;
+    else window.location.href = roomPublicPath(id);
   }
 
   return (
@@ -845,7 +846,7 @@ export function PanoramaWorkspace({
           <nav className={styles.modes}>
             <Link href={`/admin/object/?id=${project.id}`}>Помещения</Link>
             <span className={styles.modeOn}>Инженер ПТО</span>
-            <a href={`/space/${room?.id || ""}/`}>Глазами заказчика</a>
+            <a href={room?.id ? roomPublicPath(room.id) : "/space/"}>Глазами заказчика</a>
           </nav>
         ) : (
           <div className={styles.viewerTitle}>{room?.title}</div>
