@@ -15,6 +15,7 @@ type Handlers = {
   onEdit: (id: string, clientX: number, clientY: number) => void;
   onTextDrag: (id: string, event: PointerEvent, angle: number, para: number, perp: number) => void;
   onHandleDrag: (id: string, key: "p1" | "p2", event: PointerEvent) => void;
+  onLineDrag: (id: string, event: PointerEvent) => void;
   onMarkerDrag: (id: string, event: PointerEvent) => void;
   onHotspot: (item: Annotation) => void;
 };
@@ -126,8 +127,19 @@ function drawDimension(
     line.style.pointerEvents = "stroke";
     line.style.cursor = "pointer";
     line.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
       event.stopPropagation();
       state.onSelect(item.id);
+      if (state.locked && state.selectedId !== item.id) return;
+      const svg = (event.currentTarget as SVGElement).ownerSVGElement;
+      const rect = svg?.getBoundingClientRect();
+      if (!rect) return;
+      const lx = event.clientX - rect.left;
+      const ly = event.clientY - rect.top;
+      const d1 = Math.hypot(lx - p1.x, ly - p1.y);
+      const d2 = Math.hypot(lx - p2.x, ly - p2.y);
+      if (Math.min(d1, d2) <= 28) state.onHandleDrag(item.id, d1 <= d2 ? "p1" : "p2", event);
+      else state.onLineDrag(item.id, event);
     });
   }
   g.appendChild(line);
@@ -138,7 +150,10 @@ function drawDimension(
   }
   if (!isPreview && item.text) {
     const textGroup = svgEl("g", { transform: `translate(${textX} ${textY}) rotate(${angle})` });
-    if (state.mode === "editor") textGroup.style.cursor = "grab";
+    if (state.mode === "editor") {
+      textGroup.style.cursor = "grab";
+      textGroup.style.pointerEvents = "auto";
+    }
     const size = state.fontSize;
     if (!state.gost || selected) {
       const boxW = Math.max(42, item.text.length * size * 0.62 + 16);
@@ -167,6 +182,7 @@ function drawDimension(
     textGroup.appendChild(text);
     if (state.mode === "editor") {
       textGroup.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
         event.stopPropagation();
         state.onSelect(item.id);
         state.onTextDrag(item.id, event, angleRad, para, perp);
@@ -181,15 +197,22 @@ function drawDimension(
   if (!isPreview && state.mode === "editor" && (selected || !state.locked)) {
     (["p1", "p2"] as const).forEach((key) => {
       const pt = key === "p1" ? p1 : p2;
+      const hit = svgEl("circle", {
+        cx: pt.x, cy: pt.y, r: 14, fill: "transparent",
+      });
+      hit.style.pointerEvents = "all";
+      hit.style.cursor = "move";
       const handle = svgEl("circle", {
         cx: pt.x, cy: pt.y, r: selected ? 7 : 5, fill: "#00b7c7", stroke: "#10241c", "stroke-width": 2,
       });
-      handle.style.cursor = "move";
-      handle.addEventListener("pointerdown", (event) => {
+      handle.style.pointerEvents = "none";
+      hit.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
         event.stopPropagation();
         state.onSelect(item.id);
         state.onHandleDrag(item.id, key, event);
       });
+      g.appendChild(hit);
       g.appendChild(handle);
     });
   }
@@ -225,8 +248,19 @@ function drawCallout(
     poly.style.pointerEvents = "stroke";
     poly.style.cursor = "pointer";
     poly.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
       event.stopPropagation();
       state.onSelect(item.id);
+      if (state.locked && state.selectedId !== item.id) return;
+      const svg = (event.currentTarget as SVGElement).ownerSVGElement;
+      const rect = svg?.getBoundingClientRect();
+      if (!rect) return;
+      const lx = event.clientX - rect.left;
+      const ly = event.clientY - rect.top;
+      const d1 = Math.hypot(lx - p1.x, ly - p1.y);
+      const d2 = Math.hypot(lx - p2.x, ly - p2.y);
+      if (Math.min(d1, d2) <= 28) state.onHandleDrag(item.id, d1 <= d2 ? "p1" : "p2", event);
+      else state.onLineDrag(item.id, event);
     });
   }
   g.appendChild(poly);
@@ -255,11 +289,13 @@ function drawCallout(
     text.textContent = item.text;
     if (state.mode === "editor") {
       text.style.cursor = "pointer";
+      text.style.pointerEvents = "auto";
       text.addEventListener("dblclick", (event) => {
         event.stopPropagation();
         state.onEdit(item.id, event.clientX, event.clientY);
       });
       text.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
         event.stopPropagation();
         state.onSelect(item.id);
       });
@@ -269,13 +305,18 @@ function drawCallout(
   if (!isPreview && state.mode === "editor" && (selected || !state.locked) && item.p2) {
     (["p1", "p2"] as const).forEach((key) => {
       const pt = key === "p1" ? p1 : p2;
+      const hit = svgEl("circle", { cx: pt.x, cy: pt.y, r: 14, fill: "transparent" });
+      hit.style.pointerEvents = "all";
+      hit.style.cursor = "move";
       const handle = svgEl("circle", { cx: pt.x, cy: pt.y, r: 6, fill: "#00b7c7", stroke: "#10241c", "stroke-width": 2 });
-      handle.style.cursor = "move";
-      handle.addEventListener("pointerdown", (event) => {
+      handle.style.pointerEvents = "none";
+      hit.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
         event.stopPropagation();
         state.onSelect(item.id);
         state.onHandleDrag(item.id, key, event);
       });
+      g.appendChild(hit);
       g.appendChild(handle);
     });
   }

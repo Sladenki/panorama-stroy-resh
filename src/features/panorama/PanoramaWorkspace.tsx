@@ -89,7 +89,13 @@ export function PanoramaWorkspace({
   const propsRef = useRef({ project, roomId, onProjectChange, mode });
   const liveRef = useRef({ tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode });
   const drawRef = useRef({ step: 0, a: null as THREE.Vector3 | null, b: null as THREE.Vector3 | null });
-  const dragRef = useRef<{ kind: "text"; id: string; x: number; y: number; para: number; perp: number; angle: number } | { kind: "handle"; id: string; key: "p1" | "p2" } | { kind: "marker"; id: string } | null>(null);
+  const dragRef = useRef<
+    | { kind: "text"; id: string; x: number; y: number; para: number; perp: number; angle: number }
+    | { kind: "handle"; id: string; key: "p1" | "p2" }
+    | { kind: "line"; id: string; last: THREE.Vector3 | null }
+    | { kind: "marker"; id: string }
+    | null
+  >(null);
   const pendingHotspot = useRef<THREE.Vector3 | null>(null);
   const popoverRef = useRef<HTMLFormElement>(null);
   const materialRef = useRef<THREE.MeshBasicMaterial | null>(null);
@@ -295,6 +301,9 @@ export function PanoramaWorkspace({
         onHandleDrag: (id, key) => {
           dragRef.current = { kind: "handle", id, key };
         },
+        onLineDrag: (id) => {
+          dragRef.current = { kind: "line", id, last: null };
+        },
         onMarkerDrag: (id) => {
           dragRef.current = { kind: "marker", id };
         },
@@ -313,6 +322,55 @@ export function PanoramaWorkspace({
     };
     loop();
 
+    const distToSeg = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+      const abx = bx - ax;
+      const aby = by - ay;
+      const len2 = abx * abx + aby * aby;
+      if (len2 < 1) return Math.hypot(px - ax, py - ay);
+      const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / len2));
+      return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+    };
+
+    const pickEdit = (event: PointerEvent) => {
+      const live = liveRef.current;
+      if (live.mode !== "editor" || event.button !== 0) return null;
+      const rect = mount.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      let handle: { id: string; key: "p1" | "p2"; dist: number } | null = null;
+      let line: { id: string; dist: number } | null = null;
+      let selectId: string | null = null;
+
+      for (const item of annRef.current) {
+        if (item.captureId && item.captureId !== captureIdRef.current) continue;
+        if (!live.visible[item.layer]) continue;
+        if ((item.type !== "dimension" && item.type !== "callout") || !item.p2) continue;
+        const p1 = projectPoint(item.p1);
+        const p2 = projectPoint(item.p2);
+        if (!p1.visible || !p2.visible) continue;
+        const editable = !live.locked || live.selectedId === item.id;
+        const d1 = Math.hypot(x - p1.x, y - p1.y);
+        const d2 = Math.hypot(x - p2.x, y - p2.y);
+        if (editable) {
+          if (d1 <= 18 && (!handle || d1 < handle.dist)) handle = { id: item.id, key: "p1", dist: d1 };
+          if (d2 <= 18 && (!handle || d2 < handle.dist)) handle = { id: item.id, key: "p2", dist: d2 };
+        }
+        const dLine = distToSeg(x, y, p1.x, p1.y, p2.x, p2.y);
+        if (dLine <= 14) {
+          if (editable) {
+            if (!line || dLine < line.dist) line = { id: item.id, dist: dLine };
+          } else if (!selectId) {
+            selectId = item.id;
+          }
+        }
+      }
+
+      if (handle) return { type: "handle" as const, id: handle.id, key: handle.key };
+      if (line) return { type: "line" as const, id: line.id };
+      if (selectId) return { type: "select" as const, id: selectId };
+      return null;
+    };
+
     const onDown = (event: PointerEvent) => {
       if ((event.target as HTMLElement).closest("button, input, textarea, select, a, .anno-marker")) return;
       pointing = true;
@@ -321,6 +379,17 @@ export function PanoramaWorkspace({
       startLon = lon;
       startLat = lat;
       const live = liveRef.current;
+      const pick = pickEdit(event);
+      if (pick) {
+        orbiting = false;
+        setSelectedId(pick.id);
+        if (pick.type === "handle") {
+          dragRef.current = { kind: "handle", id: pick.id, key: pick.key };
+        } else if (pick.type === "line") {
+          dragRef.current = { kind: "line", id: pick.id, last: hit(event) };
+        }
+        return;
+      }
       orbiting = event.button === 2 || space || live.mode === "viewer" || live.tool === "orbit";
     };
     const onMove = (event: PointerEvent) => {
@@ -346,6 +415,26 @@ export function PanoramaWorkspace({
             : found;
           if (drag.kind === "marker") item.p1 = { x: next.x, y: next.y, z: next.z };
           else item[drag.key] = { x: next.x, y: next.y, z: next.z };
+        }
+        return;
+      }
+      if (drag?.kind === "line") {
+        const found = hit(event);
+        const item = annRef.current.find((entry) => entry.id === drag.id);
+        if (found && item?.p2) {
+          if (!drag.last) {
+            drag.last = found.clone();
+            return;
+          }
+          const from = drag.last.clone().normalize();
+          const to = found.clone().normalize();
+          if (from.dot(to) > 0.9999) return;
+          const q = new THREE.Quaternion().setFromUnitVectors(from, to);
+          const a = new THREE.Vector3(item.p1.x, item.p1.y, item.p1.z).applyQuaternion(q).normalize().multiplyScalar(RADIUS);
+          const b = new THREE.Vector3(item.p2.x, item.p2.y, item.p2.z).applyQuaternion(q).normalize().multiplyScalar(RADIUS);
+          item.p1 = { x: a.x, y: a.y, z: a.z };
+          item.p2 = { x: b.x, y: b.y, z: b.z };
+          drag.last = found.clone();
         }
         return;
       }
