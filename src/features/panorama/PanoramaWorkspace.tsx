@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
 import { LAYER_META } from "@/lib/types";
-import { activePoint, captureDateFromFileName, patchProject } from "@/lib/project";
+import { activePoint, dateFromFileName, formatRuDate, patchProject, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
 import { proceduralTexture } from "./procedural";
@@ -72,6 +72,8 @@ export function PanoramaWorkspace({
   const [planMode, setPlanMode] = useState<"hidden" | "compact" | "large">("compact");
   const [photosOpen, setPhotosOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [pendingShots, setPendingShots] = useState<File[] | null>(null);
+  const [pendingDate, setPendingDate] = useState(todayIso);
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
   const captureIdRef = useRef(capture?.id || "");
   captureIdRef.current = capture?.id || "";
@@ -562,23 +564,41 @@ export function PanoramaWorkspace({
     commitAnnotations();
   }
 
-  async function addCapture(file: File) {
-    if (!room || !point || !onProjectChange) return;
-    const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
-    const now = new Date();
-    const date = captureDateFromFileName(file.name, now);
-    const id = `${date}-${point.captures.length + 1}`;
-    const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
-    const url = URL.createObjectURL(file);
-    setLocalPreview((current) => ({ ...current, [src]: url }));
+  function queueShots(list: File[]) {
+    const files = [...list].filter((file) => file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name));
+    if (!files.length) return;
+    const guessed = files.map((file) => dateFromFileName(file.name));
+    const same = guessed[0] && guessed.every((value) => value === guessed[0]) ? guessed[0] : todayIso();
+    setPendingDate(same);
+    setPendingShots(files);
+  }
+
+  async function addCaptures(files: File[], date: string) {
+    if (!room || !point || !onProjectChange || !date || !files.length) return;
+    const label = formatRuDate(date);
+    const added: { id: string; src: string; file: File }[] = [];
     mutateProject((draft) => {
       const target = draft.rooms.find((item) => item.id === room.id)?.points.find((item) => item.id === point.id);
-      target?.captures.push({ id, date, label: date.split("-").reverse().join("."), src });
+      if (!target) return;
+      for (const file of files) {
+        const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
+        let index = target.captures.filter((item) => item.date === date).length + 1;
+        while (target.captures.some((item) => item.id === `${date}-${index}`)) index += 1;
+        const id = `${date}-${index}`;
+        const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
+        target.captures.push({ id, date, label, src });
+        added.push({ id, src, file });
+      }
     });
-    setCaptureId(id);
+    const previews = Object.fromEntries(added.map((item) => [item.src, URL.createObjectURL(item.file)]));
+    setLocalPreview((current) => ({ ...current, ...previews }));
+    const last = added.at(-1);
+    if (last) setCaptureId(last.id);
     try {
-      await onRememberFile?.(src, file);
-      notify("Съёмка сохранена в этом браузере. На хостинге с PHP файл уйдёт на сайт сам.");
+      for (const item of added) await onRememberFile?.(item.src, item.file);
+      notify(added.length > 1
+        ? `${added.length} съёмки сохранены в этом браузере. На хостинге с PHP файлы уйдут на сайт сами.`
+        : "Съёмка сохранена в этом браузере. На хостинге с PHP файл уйдёт на сайт сам.");
     } catch {
       notify("Съёмка добавлена, но файл может пропасть после обновления страницы.");
     }
@@ -607,6 +627,9 @@ export function PanoramaWorkspace({
   const selected = annRef.current.find((item) => item.id === selectedId) || null;
   const annotations = annRef.current;
   const shown = annotations.filter((item) => !item.captureId || item.captureId === capture?.id);
+  const captureDates = point ? uniqueCaptureDates(point.captures) : [];
+  const dayShots = point && capture ? point.captures.filter((item) => item.date === capture.date) : [];
+  const dayIndex = dayShots.findIndex((item) => item.id === capture?.id);
 
   function nudge(para: number, perp: number) {
     const item = annRef.current.find((entry) => entry.id === selectedId);
@@ -663,9 +686,8 @@ export function PanoramaWorkspace({
               </label>
               <label className={styles.primary}>
                 + Фото 360°
-                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void addCapture(file);
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => {
+                  queueShots([...event.target.files || []]);
                   event.target.value = "";
                 }} />
               </label>
@@ -710,8 +732,7 @@ export function PanoramaWorkspace({
           onDrop={(event) => {
             if (mode !== "editor") return;
             event.preventDefault();
-            const file = event.dataTransfer.files?.[0];
-            if (file) void addCapture(file);
+            queueShots([...event.dataTransfer.files]);
           }}
         >
           <div className={styles.points}>
@@ -724,17 +745,24 @@ export function PanoramaWorkspace({
           <div className={styles.dates}>
             <label className={styles.dateLabel}>
               <span>Съёмка</span>
-              {point?.captures.length ? (
+              {captureDates.length ? (
                 <select
-                  value={capture?.id || ""}
+                  value={capture?.date || ""}
                   aria-label="Дата съёмки"
-                  onChange={(event) => setCaptureId(event.target.value)}
+                  onChange={(event) => {
+                    const shots = point?.captures.filter((item) => item.date === event.target.value) || [];
+                    const keep = shots.find((item) => item.id === capture?.id) || shots.at(-1);
+                    if (keep) setCaptureId(keep.id);
+                  }}
                 >
-                  {point.captures.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}{item.time ? ` · ${item.time}` : ""}
-                    </option>
-                  ))}
+                  {captureDates.map((date) => {
+                    const count = point?.captures.filter((item) => item.date === date).length || 0;
+                    return (
+                      <option key={date} value={date}>
+                        {formatRuDate(date)}{count > 1 ? ` · ${count}` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               ) : (
                 <em>нет фото</em>
@@ -748,6 +776,45 @@ export function PanoramaWorkspace({
           </svg>
           <div ref={markersRef} className={styles.markers} />
           {loadError && <div className={styles.errorBanner}>{loadError}</div>}
+          {dayShots.length > 1 && (
+            <div className={styles.shotSlider} aria-label="Снимки за эту дату">
+              <button
+                type="button"
+                className={styles.shotNav}
+                disabled={dayIndex <= 0}
+                aria-label="Предыдущий снимок"
+                onClick={() => { const next = dayShots[dayIndex - 1]; if (next) setCaptureId(next.id); }}
+              >
+                ‹
+              </button>
+              <div className={styles.shotTrack}>
+                {dayShots.map((item, index) => {
+                  const src = item.src ? localPreview[item.src] || previewFor?.(item.src) || item.src : "";
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={item.id === capture?.id ? styles.shotThumbOn : styles.shotThumb}
+                      aria-current={item.id === capture?.id ? "true" : undefined}
+                      aria-label={`Снимок ${index + 1} из ${dayShots.length}`}
+                      onClick={() => setCaptureId(item.id)}
+                    >
+                      {src ? <img src={src} alt="" /> : <span>{index + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className={styles.shotNav}
+                disabled={dayIndex < 0 || dayIndex >= dayShots.length - 1}
+                aria-label="Следующий снимок"
+                onClick={() => { const next = dayShots[dayIndex + 1]; if (next) setCaptureId(next.id); }}
+              >
+                ›
+              </button>
+            </div>
+          )}
           <div className={styles.zoom}>
             <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.max(25, cameraRef.current.fov - 6); cameraRef.current.updateProjectionMatrix(); } }}>+</button>
             <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.min(95, cameraRef.current.fov + 6); cameraRef.current.updateProjectionMatrix(); } }}>−</button>
@@ -942,6 +1009,43 @@ export function PanoramaWorkspace({
             <footer>
               <button type="button" className={styles.btnGhost} onClick={() => setHotspotOpen(false)}>Отмена</button>
               <button type="submit" className={styles.btnPrimary}>Создать</button>
+            </footer>
+          </form>
+        </div>
+      )}
+
+      {pendingShots && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingShots(null); }}>
+          <form
+            className={styles.dialog}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const files = pendingShots;
+              const date = pendingDate;
+              setPendingShots(null);
+              void addCaptures(files, date);
+            }}
+          >
+            <header>
+              <h2>Дата съёмки</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setPendingShots(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <p>
+                {pendingShots.length === 1
+                  ? pendingShots[0].name
+                  : `${pendingShots.length} фото на одну дату`}
+              </p>
+              <label>На какую дату загрузить
+                <div className={styles.dateRow}>
+                  <input type="date" value={pendingDate} onChange={(event) => setPendingDate(event.target.value)} required />
+                  <button type="button" className={styles.btnGhost} onClick={() => setPendingDate(todayIso())}>Сегодня</button>
+                </div>
+              </label>
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setPendingShots(null)}>Отмена</button>
+              <button type="submit" className={styles.btnPrimary} disabled={!pendingDate}>Загрузить</button>
             </footer>
           </form>
         </div>

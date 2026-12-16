@@ -143,6 +143,54 @@
 .viewerLayers { left: 12px; bottom: 12px; background: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 4px; }
 .viewerLayers i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 .zoom button { background: white; border: 1px solid var(--line); }
+.shotSlider {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(420px, calc(100% - 168px));
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.shotTrack {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  max-width: 280px;
+  padding: 2px;
+}
+.shotNav {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+.shotNav:disabled { opacity: 0.35; }
+.shotThumb, .shotThumbOn {
+  width: 56px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #e8ece9;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.shotThumb img, .shotThumbOn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shotThumbOn { border-color: var(--action); box-shadow: 0 0 0 2px var(--action); }
 
 .plan {
   position: absolute;
@@ -345,6 +393,9 @@
   color: var(--ink);
 }
 .dialog textarea { min-height: 72px; resize: vertical; }
+.dateRow { display: flex; gap: 8px; align-items: center; }
+.dateRow input { width: auto; flex: 1; min-width: 0; }
+.dateRow .btnGhost { flex: none; white-space: nowrap; }
 .modal {
   position: fixed;
   inset: 0;
@@ -381,4 +432,5 @@
   .tool, .toolOn, .lock { width: auto; }
   .plan { bottom: 64px; }
   .hint { display: none; }
+  .shotSlider { max-width: calc(100% - 24px); }
 }

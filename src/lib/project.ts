@@ -20,9 +20,24 @@ export function listCaptures(project: Project) {
   );
 }
 
-export function captureDateFromFileName(name: string, now = new Date()) {
+export function todayIso(now = new Date()) {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function dateFromFileName(name: string): string | null {
   const parsed = name.match(/(\d{4})[-_.](\d{2})[-_.](\d{2})/);
-  return parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : now.toISOString().slice(0, 10);
+  return parsed ? `${parsed[1]}-${parsed[2]}-${parsed[3]}` : null;
+}
+
+export function captureDateFromFileName(name: string, now = new Date()) {
+  return dateFromFileName(name) || todayIso(now);
+}
+
+export function uniqueCaptureDates(captures: Capture[]): string[] {
+  return [...new Set(captures.map((item) => item.date).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 }
 
 export function projectMediaSrcs(project: Project): string[] {

@@ -4,7 +4,10 @@ import {
   annotationCount,
   captureDateFromFileName,
   cloneProject,
+  dateFromFileName,
   formatRuDate,
+  todayIso,
+  uniqueCaptureDates,
   isDeskProject,
   isProjectShape,
   isPublicProject,
@@ -100,8 +103,19 @@ describe("project contracts", () => {
   });
 
   it("reads capture date from a file name", () => {
-    expect(captureDateFromFileName("pano_2026-11-09.jpg", new Date("2020-01-01"))).toBe("2026-11-09");
-    expect(captureDateFromFileName("plain.jpg", new Date("2020-01-02T12:00:00Z"))).toBe("2020-01-02");
+    expect(dateFromFileName("pano_2026-11-09.jpg")).toBe("2026-11-09");
+    expect(dateFromFileName("plain.jpg")).toBeNull();
+    expect(captureDateFromFileName("pano_2026-11-09.jpg", new Date(2020, 0, 1))).toBe("2026-11-09");
+    expect(captureDateFromFileName("plain.jpg", new Date(2020, 0, 2, 12))).toBe("2020-01-02");
+    expect(todayIso(new Date(2020, 0, 2, 23))).toBe("2020-01-02");
+  });
+
+  it("lists unique capture dates newest first", () => {
+    expect(uniqueCaptureDates([
+      { id: "a", date: "2026-01-02", label: "02.01.2026" },
+      { id: "b", date: "2026-03-01", label: "01.03.2026" },
+      { id: "c", date: "2026-01-02", label: "02.01.2026" },
+    ])).toEqual(["2026-03-01", "2026-01-02"]);
   });
 
   it("collects media paths from a project", () => {
