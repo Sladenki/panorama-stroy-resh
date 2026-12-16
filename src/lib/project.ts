@@ -40,6 +40,17 @@ export function uniqueCaptureDates(captures: Capture[]): string[] {
   return [...new Set(captures.map((item) => item.date).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 }
 
+export type RoomShot = { pointId: string; capture: Capture };
+
+export function listRoomShots(room: Room | null | undefined): RoomShot[] {
+  if (!room) return [];
+  return room.points.flatMap((point) => point.captures.map((capture) => ({ pointId: point.id, capture })));
+}
+
+export function roomShotsOnDate(room: Room | null | undefined, date: string): RoomShot[] {
+  return listRoomShots(room).filter((item) => item.capture.date === date);
+}
+
 export function projectMediaSrcs(project: Project): string[] {
   const srcs: string[] = [];
   for (const floor of project.floors) {

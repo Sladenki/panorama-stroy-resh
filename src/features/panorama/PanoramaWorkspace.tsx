@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
 import { LAYER_META } from "@/lib/types";
-import { activePoint, dateFromFileName, formatRuDate, patchProject, todayIso, uniqueCaptureDates } from "@/lib/project";
+import { activePoint, dateFromFileName, formatRuDate, listRoomShots, patchProject, roomShotsOnDate, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
 import { proceduralTexture } from "./procedural";
@@ -142,9 +142,11 @@ export function PanoramaWorkspace({
 
   useEffect(() => {
     const current = propsRef.current.project.rooms.find((item) => item.id === roomId);
-    const first = current?.points[0];
-    setPointId(first?.id || "");
-    setCaptureId(first?.captures.at(-1)?.id || "");
+    const shots = listRoomShots(current);
+    const latest = uniqueCaptureDates(shots.map((item) => item.capture))[0];
+    const pick = (latest ? roomShotsOnDate(current, latest).at(-1) : null) || shots.at(-1);
+    setPointId(pick?.pointId || current?.points[0]?.id || "");
+    setCaptureId(pick?.capture.id || "");
     drawRef.current = { step: 0, a: null, b: null };
   }, [roomId]);
 
@@ -573,27 +575,35 @@ export function PanoramaWorkspace({
     setPendingShots(files);
   }
 
+  function openShot(nextPointId: string, nextCaptureId: string) {
+    if (nextPointId !== point?.id) commitAnnotations();
+    setPointId(nextPointId);
+    setCaptureId(nextCaptureId);
+  }
+
   async function addCaptures(files: File[], date: string) {
-    if (!room || !point || !onProjectChange || !date || !files.length) return;
+    if (!room || !onProjectChange || !date || !files.length) return;
+    const host = room.points[0];
+    if (!host) return;
     const label = formatRuDate(date);
-    const added: { id: string; src: string; file: File }[] = [];
+    const added: { id: string; src: string; file: File; pointId: string }[] = [];
     mutateProject((draft) => {
-      const target = draft.rooms.find((item) => item.id === room.id)?.points.find((item) => item.id === point.id);
+      const target = draft.rooms.find((item) => item.id === room.id)?.points[0];
       if (!target) return;
       for (const file of files) {
         const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
         let index = target.captures.filter((item) => item.date === date).length + 1;
         while (target.captures.some((item) => item.id === `${date}-${index}`)) index += 1;
         const id = `${date}-${index}`;
-        const src = `/panoramas/${project.id}/${room.id}/${point.id}/${id}${ext.toLowerCase()}`;
+        const src = `/panoramas/${project.id}/${room.id}/${target.id}/${id}${ext.toLowerCase()}`;
         target.captures.push({ id, date, label, src });
-        added.push({ id, src, file });
+        added.push({ id, src, file, pointId: target.id });
       }
     });
     const previews = Object.fromEntries(added.map((item) => [item.src, URL.createObjectURL(item.file)]));
     setLocalPreview((current) => ({ ...current, ...previews }));
     const last = added.at(-1);
-    if (last) setCaptureId(last.id);
+    if (last) openShot(last.pointId, last.id);
     try {
       for (const item of added) await onRememberFile?.(item.src, item.file);
       notify(added.length > 1
@@ -627,9 +637,10 @@ export function PanoramaWorkspace({
   const selected = annRef.current.find((item) => item.id === selectedId) || null;
   const annotations = annRef.current;
   const shown = annotations.filter((item) => !item.captureId || item.captureId === capture?.id);
-  const captureDates = point ? uniqueCaptureDates(point.captures) : [];
-  const dayShots = point && capture ? point.captures.filter((item) => item.date === capture.date) : [];
-  const dayIndex = dayShots.findIndex((item) => item.id === capture?.id);
+  const roomShots = listRoomShots(room);
+  const captureDates = uniqueCaptureDates(roomShots.map((item) => item.capture));
+  const dayShots = capture ? roomShotsOnDate(room, capture.date) : [];
+  const dayIndex = dayShots.findIndex((item) => item.pointId === point?.id && item.capture.id === capture?.id);
 
   function nudge(para: number, perp: number) {
     const item = annRef.current.find((entry) => entry.id === selectedId);
@@ -735,13 +746,6 @@ export function PanoramaWorkspace({
             queueShots([...event.dataTransfer.files]);
           }}
         >
-          <div className={styles.points}>
-            {room?.points.map((item) => (
-              <button key={item.id} type="button" className={item.id === point?.id ? styles.pointOn : ""} onClick={() => { commitAnnotations(); setPointId(item.id); setCaptureId(item.captures.at(-1)?.id || ""); }}>
-                {item.title}
-              </button>
-            ))}
-          </div>
           <div className={styles.dates}>
             <label className={styles.dateLabel}>
               <span>Съёмка</span>
@@ -750,13 +754,13 @@ export function PanoramaWorkspace({
                   value={capture?.date || ""}
                   aria-label="Дата съёмки"
                   onChange={(event) => {
-                    const shots = point?.captures.filter((item) => item.date === event.target.value) || [];
-                    const keep = shots.find((item) => item.id === capture?.id) || shots.at(-1);
-                    if (keep) setCaptureId(keep.id);
+                    const shots = roomShotsOnDate(room, event.target.value);
+                    const keep = shots.find((item) => item.pointId === point?.id && item.capture.id === capture?.id) || shots.at(-1);
+                    if (keep) openShot(keep.pointId, keep.capture.id);
                   }}
                 >
                   {captureDates.map((date) => {
-                    const count = point?.captures.filter((item) => item.date === date).length || 0;
+                    const count = roomShotsOnDate(room, date).length;
                     return (
                       <option key={date} value={date}>
                         {formatRuDate(date)}{count > 1 ? ` · ${count}` : ""}
@@ -777,27 +781,28 @@ export function PanoramaWorkspace({
           <div ref={markersRef} className={styles.markers} />
           {loadError && <div className={styles.errorBanner}>{loadError}</div>}
           {dayShots.length > 1 && (
-            <div className={styles.shotSlider} aria-label="Снимки за эту дату">
+            <div className={styles.shotSlider} aria-label="Ракурсы за эту дату">
               <button
                 type="button"
                 className={styles.shotNav}
                 disabled={dayIndex <= 0}
-                aria-label="Предыдущий снимок"
-                onClick={() => { const next = dayShots[dayIndex - 1]; if (next) setCaptureId(next.id); }}
+                aria-label="Предыдущий ракурс"
+                onClick={() => { const next = dayShots[dayIndex - 1]; if (next) openShot(next.pointId, next.capture.id); }}
               >
                 ‹
               </button>
               <div className={styles.shotTrack}>
                 {dayShots.map((item, index) => {
-                  const src = item.src ? localPreview[item.src] || previewFor?.(item.src) || item.src : "";
+                  const src = item.capture.src ? localPreview[item.capture.src] || previewFor?.(item.capture.src) || item.capture.src : "";
+                  const current = item.pointId === point?.id && item.capture.id === capture?.id;
                   return (
                     <button
-                      key={item.id}
+                      key={`${item.pointId}:${item.capture.id}`}
                       type="button"
-                      className={item.id === capture?.id ? styles.shotThumbOn : styles.shotThumb}
-                      aria-current={item.id === capture?.id ? "true" : undefined}
-                      aria-label={`Снимок ${index + 1} из ${dayShots.length}`}
-                      onClick={() => setCaptureId(item.id)}
+                      className={current ? styles.shotThumbOn : styles.shotThumb}
+                      aria-current={current ? "true" : undefined}
+                      aria-label={`Ракурс ${index + 1} из ${dayShots.length}`}
+                      onClick={() => openShot(item.pointId, item.capture.id)}
                     >
                       {src ? <img src={src} alt="" /> : <span>{index + 1}</span>}
                     </button>
@@ -808,8 +813,8 @@ export function PanoramaWorkspace({
                 type="button"
                 className={styles.shotNav}
                 disabled={dayIndex < 0 || dayIndex >= dayShots.length - 1}
-                aria-label="Следующий снимок"
-                onClick={() => { const next = dayShots[dayIndex + 1]; if (next) setCaptureId(next.id); }}
+                aria-label="Следующий ракурс"
+                onClick={() => { const next = dayShots[dayIndex + 1]; if (next) openShot(next.pointId, next.capture.id); }}
               >
                 ›
               </button>

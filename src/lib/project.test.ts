@@ -8,6 +8,8 @@ import {
   formatRuDate,
   todayIso,
   uniqueCaptureDates,
+  listRoomShots,
+  roomShotsOnDate,
   isDeskProject,
   isProjectShape,
   isPublicProject,
@@ -108,6 +110,18 @@ describe("project contracts", () => {
     expect(captureDateFromFileName("pano_2026-11-09.jpg", new Date(2020, 0, 1))).toBe("2026-11-09");
     expect(captureDateFromFileName("plain.jpg", new Date(2020, 0, 2, 12))).toBe("2020-01-02");
     expect(todayIso(new Date(2020, 0, 2, 23))).toBe("2020-01-02");
+  });
+
+  it("flattens captures from every shooting point in a room", () => {
+    const room = sample().rooms[0];
+    room.points.push({
+      id: "p2",
+      title: "Точка 2",
+      captures: [{ id: "2026-01-02-2", date: "2026-01-02", label: "02.01.2026", src: "/panoramas/b.jpg" }],
+      annotations: [],
+    });
+    expect(listRoomShots(room)).toHaveLength(2);
+    expect(roomShotsOnDate(room, "2026-01-02")).toHaveLength(2);
   });
 
   it("lists unique capture dates newest first", () => {
