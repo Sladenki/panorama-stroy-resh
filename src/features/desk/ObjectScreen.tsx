@@ -53,7 +53,7 @@ export function ObjectScreen() {
       <div className={styles.pageTitle}>
         <div className={styles.heading}>
           <h2>{project.title}</h2>
-          <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status]}</span>
+          <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status as keyof typeof STATUS_LABEL] ?? project.status}</span>
         </div>
         <div className={styles.pageActions}>
           <Link className={styles.quiet} href={`/admin/qr/?project=${project.id}`}>QR-коды</Link>

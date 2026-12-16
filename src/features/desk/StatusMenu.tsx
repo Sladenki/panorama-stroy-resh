@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
 import { STATUS_LABEL, type ProjectStatus } from "@/lib/types";
 
-const STATUSES = Object.keys(STATUS_LABEL) as ProjectStatus[];
+type DeskStatus = Exclude<ProjectStatus, "demo">;
+const STATUSES: DeskStatus[] = ["active", "review", "done"];
 
-export function StatusMenu({ value, onChange }: { value: ProjectStatus; onChange: (status: ProjectStatus) => void }) {
+export function StatusMenu({ value, onChange }: { value: ProjectStatus; onChange: (status: DeskStatus) => void }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState({ top: 0, left: 0, width: 196 });
   const root = useRef<HTMLDivElement>(null);
@@ -54,7 +55,7 @@ export function StatusMenu({ value, onChange }: { value: ProjectStatus; onChange
         aria-label="Статус объекта"
         onClick={() => { place(); setOpen((current) => !current); }}
       >
-        {STATUS_LABEL[value]}
+        {STATUS_LABEL[value as DeskStatus] ?? value}
         <span className={styles.chevron} />
       </button>
       {open && (

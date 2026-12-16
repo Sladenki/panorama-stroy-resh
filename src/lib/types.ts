@@ -102,11 +102,10 @@ export type SiteIndex = {
   projects: { id: string; file: string }[];
 };
 
-export const STATUS_LABEL: Record<ProjectStatus, string> = {
+export const STATUS_LABEL: Record<Exclude<ProjectStatus, "demo">, string> = {
   active: "В работе",
   review: "На согласовании",
   done: "Завершён",
-  demo: "Демо",
 };
 
 export const LAYER_META: Record<LayerId, { id: LayerId; name: string; short: string; color: string }> = {

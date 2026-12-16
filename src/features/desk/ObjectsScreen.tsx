@@ -9,12 +9,11 @@ import { allocateProjectId } from "@/lib/slug";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
-const FILTERS: { id: "all" | ProjectStatus; label: string }[] = [
+const FILTERS: { id: "all" | Exclude<ProjectStatus, "demo">; label: string }[] = [
   { id: "all", label: "Все" },
   { id: "active", label: "В работе" },
   { id: "review", label: "На согласовании" },
   { id: "done", label: "Завершены" },
-  { id: "demo", label: "Демо" },
 ];
 
 export function ObjectsScreen() {
@@ -27,7 +26,6 @@ export function ObjectsScreen() {
     active: projects.filter((item) => item.status === "active").length,
     review: projects.filter((item) => item.status === "review").length,
     done: projects.filter((item) => item.status === "done").length,
-    demo: projects.filter((item) => item.status === "demo").length,
   }), [projects]);
   const visible = projects.filter((project) => filter === "all" || project.status === filter);
 
