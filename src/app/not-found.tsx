@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { StatusScreen } from "@/components/layout/StatusScreen";
+import styles from "@/components/layout/StatusScreen.module.scss";
 
 /** Old /space/:id/ links are not prebuilt under output:export — send them to the query viewer. */
 function spaceRedirectTarget(pathname: string) {
@@ -13,26 +15,41 @@ function spaceRedirectTarget(pathname: string) {
 }
 
 export default function NotFound() {
-  const [target, setTarget] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
 
   useEffect(() => {
     const next = spaceRedirectTarget(window.location.pathname);
-    if (next) {
-      setTarget(next);
-      window.location.replace(next);
-    }
+    if (!next) return;
+    setRedirecting(true);
+    window.location.replace(next);
   }, []);
 
-  if (target) {
-    return <main style={{ padding: 24 }}>Переходим к панораме…</main>;
+  if (redirecting) {
+    return (
+      <StatusScreen
+        code="…"
+        title="Открываем панораму"
+        description="Переходим по обновлённой ссылке на помещение."
+        actions={<span className={styles.secondary}>Подождите секунду</span>}
+      />
+    );
   }
 
   return (
-    <main style={{ padding: 24 }}>
-      <h1>Страница не найдена</h1>
-      <p>
-        <Link href="/">На главную</Link>
-      </p>
-    </main>
+    <StatusScreen
+      code="404"
+      title="Страница не найдена"
+      description="Такого адреса нет. Проверьте ссылку или вернитесь к объектам и панорамам."
+      actions={(
+        <>
+          <Link href="/" className={styles.primary}>
+            На главную
+          </Link>
+          <Link href="/admin/" className={styles.secondary}>
+            Рабочее место
+          </Link>
+        </>
+      )}
+    />
   );
 }
