@@ -883,9 +883,23 @@ export function PanoramaWorkspace({
                 <kbd>{item.key}</kbd>
               </button>
             ))}
-            <button type="button" className={styles.lock} onClick={() => setLocked((value) => !value)}>
-              {locked ? "Концы линий зафиксированы" : "Все точки открыты"}
+            <div className={styles.toolDivider} />
+            <p>Защита</p>
+            <button
+              type="button"
+              className={locked ? styles.lockOn : styles.lock}
+              role="switch"
+              aria-checked={locked}
+              onClick={() => setLocked((value) => !value)}
+            >
+              <span className={styles.toolIcon} style={{ "--icon": "url(/icons/tool-lock.svg)" } as CSSProperties} aria-hidden />
+              <span className={styles.lockText}>
+                <strong>Фиксация концов</strong>
+                <small>{locked ? "Концы зафиксированы" : "Все точки открыты"}</small>
+              </span>
+              <span className={locked ? styles.layerSwitchOn : styles.layerSwitch} aria-hidden />
             </button>
+            <div className={styles.toolDivider} />
             <div className={styles.layersHead}>
               <p>Разделы</p>
               <button type="button" className={styles.layerAdd} onClick={() => { setLayerDraft({ mode: "add" }); setLayerName(""); }}>+ Раздел</button>
