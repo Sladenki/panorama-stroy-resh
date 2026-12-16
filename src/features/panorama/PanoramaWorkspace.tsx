@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
@@ -12,12 +12,12 @@ import { proceduralTexture } from "./procedural";
 import styles from "./PanoramaWorkspace.module.scss";
 
 const RADIUS = 500;
-const TOOLS: { id: ToolId; label: string; key: string }[] = [
-  { id: "orbit", label: "Обзор / двигать", key: "V" },
-  { id: "dimension", label: "Размерная линия", key: "D" },
-  { id: "callout", label: "Выноска со стрелкой", key: "A" },
-  { id: "label", label: "Надпись", key: "T" },
-  { id: "hotspot", label: "Горячая кнопка", key: "H" },
+const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
+  { id: "orbit", label: "Обзор / двигать", key: "V", icon: "/icons/tool-orbit.svg" },
+  { id: "dimension", label: "Размерная линия", key: "D", icon: "/icons/tool-dimension.svg" },
+  { id: "callout", label: "Выноска со стрелкой", key: "A", icon: "/icons/tool-callout.svg" },
+  { id: "label", label: "Надпись", key: "T", icon: "/icons/tool-label.svg" },
+  { id: "hotspot", label: "Заметка", key: "H", icon: "/icons/tool-hotspot.svg" },
 ];
 
 type Popover = { mode: "create" | "edit"; kind: "dimension" | "callout" | "label"; x: number; y: number; value: string; id?: string };
@@ -714,7 +714,9 @@ export function PanoramaWorkspace({
             <p>Инструменты</p>
             {TOOLS.map((item) => (
               <button key={item.id} type="button" className={tool === item.id ? styles.toolOn : styles.tool} onClick={() => { setTool(item.id); drawRef.current = { step: 0, a: null, b: null }; }}>
-                <span>{item.label}</span><kbd>{item.key}</kbd>
+                <span className={styles.toolIcon} style={{ "--icon": `url(${item.icon})` } as CSSProperties} aria-hidden />
+                <span>{item.label}</span>
+                <kbd>{item.key}</kbd>
               </button>
             ))}
             <button type="button" className={styles.lock} onClick={() => setLocked((value) => !value)}>
@@ -728,9 +730,14 @@ export function PanoramaWorkspace({
                   {LAYER_META[id].name}
                   {layer === id ? " · слой записи" : ""}
                 </button>
-                <button type="button" onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))} aria-label="Видимость">
-                  {visible[id] ? "Вкл" : "Выкл"}
-                </button>
+                <button
+                  type="button"
+                  className={visible[id] ? styles.layerSwitchOn : styles.layerSwitch}
+                  role="switch"
+                  aria-checked={visible[id]}
+                  aria-label={`Видимость слоя ${LAYER_META[id].name}`}
+                  onClick={() => setVisible((current) => ({ ...current, [id]: !current[id] }))}
+                />
               </div>
             ))}
           </aside>
@@ -986,7 +993,7 @@ export function PanoramaWorkspace({
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setHotspotOpen(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
             <header>
-              <h2>Горячая точка</h2>
+              <h2>Заметка</h2>
               <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setHotspotOpen(false)}>×</button>
             </header>
             <div className={styles.dialogBody}>
