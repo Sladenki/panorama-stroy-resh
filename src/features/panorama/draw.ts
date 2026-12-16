@@ -17,7 +17,8 @@ type Handlers = {
   onHandleDrag: (id: string, key: "p1" | "p2", event: PointerEvent) => void;
   onLineDrag: (id: string, event: PointerEvent) => void;
   onMarkerDrag: (id: string, event: PointerEvent) => void;
-  onHotspot: (item: Annotation) => void;
+  /** Fired on pointerdown; open on pointerup if the pointer barely moved (markers are rebuilt every frame). */
+  onHotspotPress: (item: Annotation, clientX: number, clientY: number) => void;
 };
 
 function svgEl<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string | number>) {
@@ -357,21 +358,13 @@ function drawMarker(container: HTMLElement, item: Annotation, point: ScreenPoint
     const kind = item.mediaType || "scene";
     el.classList.add("anno-hotspot");
     el.innerHTML = `<span class="anno-hotspot-badge anno-${kind}">${HOTSPOT_ICON[kind] || "•"}</span><span class="anno-hotspot-text${selected ? " is-selected" : ""}">${esc(item.text)}</span>`;
-    let downX = 0;
-    let downY = 0;
     el.addEventListener("pointerdown", (event) => {
       event.stopPropagation();
-      downX = event.clientX;
-      downY = event.clientY;
+      state.onHotspotPress(item, event.clientX, event.clientY);
       if (state.mode === "editor" && (!state.locked || selected)) {
         state.onSelect(item.id);
         state.onMarkerDrag(item.id, event);
       }
-    });
-    el.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return;
-      state.onHotspot(item);
     });
   }
   container.appendChild(el);

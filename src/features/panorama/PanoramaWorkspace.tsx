@@ -78,6 +78,7 @@ export function PanoramaWorkspace({
   const [hotspotOpen, setHotspotOpen] = useState(false);
   const [hotspot, setHotspot] = useState<HotspotDraft>({ text: "", desc: "", mediaType: "photo", targetScene: "", file: null });
   const [media, setMedia] = useState<Annotation | null>(null);
+  const [editingHotspotId, setEditingHotspotId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [addingPin, setAddingPin] = useState(false);
@@ -112,6 +113,7 @@ export function PanoramaWorkspace({
     | null
   >(null);
   const pendingHotspot = useRef<THREE.Vector3 | null>(null);
+  const hotspotPressRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const popoverRef = useRef<HTMLFormElement>(null);
   const materialRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -333,7 +335,9 @@ export function PanoramaWorkspace({
         onMarkerDrag: (id) => {
           dragRef.current = { kind: "marker", id };
         },
-        onHotspot: (item) => setMedia(item),
+        onHotspotPress: (item, clientX, clientY) => {
+          hotspotPressRef.current = { id: item.id, x: clientX, y: clientY };
+        },
       });
     };
 
@@ -478,6 +482,19 @@ export function PanoramaWorkspace({
       }
     };
     const onUp = (event: PointerEvent) => {
+      const press = hotspotPressRef.current;
+      hotspotPressRef.current = null;
+      if (press && event.button === 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 6) {
+        const item = annRef.current.find((entry) => entry.id === press.id);
+        if (item?.type === "hotspot") {
+          dragRef.current = null;
+          pointing = false;
+          orbiting = false;
+          setSelectedId(item.id);
+          setMedia(item);
+          return;
+        }
+      }
       if (dragRef.current) {
         dragRef.current = null;
         pointing = false;
@@ -508,6 +525,7 @@ export function PanoramaWorkspace({
         setPopover({ mode: "create", kind: "label", x: event.clientX, y: event.clientY, value: "" });
       } else if (live.tool === "hotspot") {
         pendingHotspot.current = found;
+        setEditingHotspotId(null);
         setHotspot({ text: "", desc: "", mediaType: "photo", targetScene: "", file: null });
         setHotspotOpen(true);
       }
@@ -531,6 +549,7 @@ export function PanoramaWorkspace({
         drawRef.current = { step: 0, a: null, b: null };
         setPopover(null);
         setHotspotOpen(false);
+        setEditingHotspotId(null);
         setMedia(null);
         setPendingDelete(null);
         setSelectedId(null);
@@ -651,6 +670,25 @@ export function PanoramaWorkspace({
     commitAnnotations();
   }
 
+  function openHotspot(item: Annotation) {
+    setSelectedId(item.id);
+    setMedia(item);
+  }
+
+  function beginEditHotspot(item: Annotation) {
+    setMedia(null);
+    pendingHotspot.current = new THREE.Vector3(item.p1.x, item.p1.y, item.p1.z);
+    setEditingHotspotId(item.id);
+    setHotspot({
+      text: item.text,
+      desc: item.desc || "",
+      mediaType: item.mediaType || "photo",
+      targetScene: item.targetScene || "",
+      file: null,
+    });
+    setHotspotOpen(true);
+  }
+
   function saveHotspot() {
     const spot = pendingHotspot.current;
     if (!spot || !hotspot.text.trim() || !room || !point) return;
@@ -662,18 +700,33 @@ export function PanoramaWorkspace({
       const url = URL.createObjectURL(hotspot.file);
       setLocalPreview((current) => ({ ...current, [mediaUrl]: url }));
     }
-    annRef.current = [...annRef.current, {
-      id: crypto.randomUUID(),
-      type: "hotspot",
-      layer,
-      captureId: captureIdRef.current,
-      text: hotspot.text.trim(),
-      desc: hotspot.desc.trim(),
-      mediaType: hotspot.mediaType,
-      mediaUrl,
-      targetScene: hotspot.mediaType === "scene" ? hotspot.targetScene : undefined,
-      p1: { x: spot.x, y: spot.y, z: spot.z },
-    }];
+    if (editingHotspotId) {
+      annRef.current = annRef.current.map((item) => {
+        if (item.id !== editingHotspotId) return item;
+        return {
+          ...item,
+          text: hotspot.text.trim(),
+          desc: hotspot.desc.trim(),
+          mediaType: hotspot.mediaType,
+          mediaUrl: hotspot.file ? mediaUrl : item.mediaUrl,
+          targetScene: hotspot.mediaType === "scene" ? hotspot.targetScene : undefined,
+        };
+      });
+    } else {
+      annRef.current = [...annRef.current, {
+        id: crypto.randomUUID(),
+        type: "hotspot",
+        layer,
+        captureId: captureIdRef.current,
+        text: hotspot.text.trim(),
+        desc: hotspot.desc.trim(),
+        mediaType: hotspot.mediaType,
+        mediaUrl,
+        targetScene: hotspot.mediaType === "scene" ? hotspot.targetScene : undefined,
+        p1: { x: spot.x, y: spot.y, z: spot.z },
+      }];
+    }
+    setEditingHotspotId(null);
     setHotspotOpen(false);
     commitAnnotations();
   }
@@ -1137,7 +1190,10 @@ export function PanoramaWorkspace({
                           key={item.id}
                           className={item.id === selectedId ? styles.cardOn : styles.card}
                           style={{ "--layer": meta.color } as CSSProperties}
-                          onClick={() => setSelectedId(item.id)}
+                          onClick={() => {
+                            setSelectedId(item.id);
+                            if (item.type === "hotspot") openHotspot(item);
+                          }}
                         >
                           <span className={styles.cardAccent} aria-hidden />
                           <span
@@ -1165,7 +1221,14 @@ export function PanoramaWorkspace({
                     <strong>Прочее</strong>
                   </div>
                   {shown.filter((item) => !layers.some((section) => section.id === item.layer)).map((item) => (
-                    <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
+                    <div
+                      key={item.id}
+                      className={item.id === selectedId ? styles.cardOn : styles.card}
+                      onClick={() => {
+                        setSelectedId(item.id);
+                        if (item.type === "hotspot") openHotspot(item);
+                      }}
+                    >
                       <span
                         className={styles.cardIcon}
                         style={{ "--icon": `url(${TYPE_ICON[item.type]})` } as CSSProperties}
@@ -1230,11 +1293,11 @@ export function PanoramaWorkspace({
       )}
 
       {hotspotOpen && (
-        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setHotspotOpen(false); }}>
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) { setHotspotOpen(false); setEditingHotspotId(null); } }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
             <header>
-              <h2>Заметка</h2>
-              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setHotspotOpen(false)}>×</button>
+              <h2>{editingHotspotId ? "Изменить заметку" : "Заметка"}</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => { setHotspotOpen(false); setEditingHotspotId(null); }}>×</button>
             </header>
             <div className={styles.dialogBody}>
               <div className={styles.mediaTypes}>
@@ -1259,8 +1322,8 @@ export function PanoramaWorkspace({
               <p className={styles.note}>Файл остаётся у вас. После сохранения скачайте его вместе с JSON и положите на хостинг по пути из файла.</p>
             </div>
             <footer>
-              <button type="button" className={styles.btnGhost} onClick={() => setHotspotOpen(false)}>Отмена</button>
-              <button type="submit" className={styles.btnPrimary}>Создать</button>
+              <button type="button" className={styles.btnGhost} onClick={() => { setHotspotOpen(false); setEditingHotspotId(null); }}>Отмена</button>
+              <button type="submit" className={styles.btnPrimary}>{editingHotspotId ? "Сохранить" : "Создать"}</button>
             </footer>
           </form>
         </div>
@@ -1375,26 +1438,29 @@ export function PanoramaWorkspace({
         <div className={styles.modal} onClick={() => setMedia(null)}>
           <article className={styles.dialog} onClick={(event) => event.stopPropagation()}>
             <header>
-              <h2>{media.text}</h2>
+              <h2>{media.text || "Заметка"}</h2>
               <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setMedia(null)}>×</button>
             </header>
             <div className={styles.dialogBody}>
+              {media.desc ? <p className={styles.mediaDesc}>{media.desc}</p> : null}
               {media.mediaType === "scene" && media.targetScene ? (
                 <button type="button" className={styles.btnPrimary} onClick={() => openRoom(media.targetScene || "")}>Открыть помещение</button>
-              ) : media.mediaUrl?.startsWith("builtin:") ? (
-                <p>{media.desc || "Материал не прикреплён."}</p>
-              ) : media.mediaType === "photo" && media.mediaUrl ? (
-                <img src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} alt="" />
-              ) : media.mediaType === "video" && media.mediaUrl ? (
-                <video src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} controls />
-              ) : media.mediaUrl ? (
-                <a href={media.mediaUrl} target="_blank" rel="noreferrer">Открыть документ</a>
-              ) : (
-                <p>{media.desc || "Материал не прикреплён."}</p>
-              )}
-              {media.desc && media.mediaType !== "scene" && <p>{media.desc}</p>}
+              ) : media.mediaUrl && !media.mediaUrl.startsWith("builtin:") ? (
+                media.mediaType === "photo" ? (
+                  <img src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} alt="" />
+                ) : media.mediaType === "video" ? (
+                  <video src={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} controls />
+                ) : (
+                  <a href={localPreview[media.mediaUrl] || previewFor?.(media.mediaUrl) || media.mediaUrl} target="_blank" rel="noreferrer">Открыть документ</a>
+                )
+              ) : !media.desc ? (
+                <p className={styles.note}>Текст и вложение не указаны — заметка пока пустая.</p>
+              ) : null}
             </div>
             <footer>
+              {mode === "editor" ? (
+                <button type="button" className={styles.btnPrimary} onClick={() => beginEditHotspot(media)}>Изменить</button>
+              ) : null}
               <button type="button" className={styles.btnGhost} onClick={() => setMedia(null)}>Закрыть</button>
             </footer>
           </article>
