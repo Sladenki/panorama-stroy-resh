@@ -77,8 +77,23 @@
   padding: 12px;
   overflow: auto;
 }
-.elements { border-right: 0; border-left: 1px solid var(--line); width: 188px; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.elements { border-right: 0; border-left: 1px solid var(--line); width: 248px; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 .tools p, .elements header { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.elements header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.countPill {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
 .tool, .toolOn, .lock {
   width: 100%;
   justify-content: space-between;
@@ -168,7 +183,7 @@
   transition: transform 0.15s ease;
 }
 .layerSwitchOn::after { transform: translateX(16px); }
-.layerRow i, .card i, .cardOn i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.layerRow i, .elementGroupHead i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 
 .stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; container-type: inline-size; overflow: hidden; }
 .mount, .overlay, .markers { position: absolute; inset: 0; }
@@ -357,26 +372,99 @@
   max-width: 320px;
   text-align: center;
 }
-.list { overflow: auto; display: grid; gap: 4px; flex: 1; align-content: start; }
-.card, .cardOn {
+.list { overflow: auto; display: flex; flex-direction: column; gap: 12px; flex: 1; align-content: start; }
+.elementGroup { display: grid; gap: 4px; }
+.elementGroupHead {
   display: flex;
-  gap: 6px;
   align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--ink);
+}
+.elementGroupHead strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.elementGroupHead em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.card, .cardOn {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
   width: 100%;
-  min-height: 28px;
+  min-height: 52px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 4px 2px 8px;
+  border-radius: 6px;
+  padding: 8px 4px 8px 10px;
   background: white;
   text-align: left;
   cursor: pointer;
+  overflow: hidden;
 }
-.cardOn { border-color: var(--brand); background: var(--brand-soft); }
-.card span, .cardOn span {
+.cardOn { border-color: var(--layer, var(--brand)); background: color-mix(in srgb, var(--layer, var(--brand)) 10%, white); }
+.cardAccent {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--layer, var(--brand));
+}
+.cardIcon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+  mask-mode: alpha;
+}
+.cardBody {
   flex: 1;
   min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.cardTitle {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cardMeta em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.cardMeta small {
+  color: var(--muted);
+  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -390,6 +478,7 @@
   color: var(--muted);
   font-size: 14px;
   line-height: 1;
+  flex: none;
 }
 .card button:hover, .cardOn button:hover { background: #f3d4d8; color: #9f1239; }
 .empty, .note { color: var(--muted); font-size: 12px; margin: 0; }

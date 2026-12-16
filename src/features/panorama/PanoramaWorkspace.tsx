@@ -23,6 +23,20 @@ const TOOLS: { id: ToolId; label: string; key: string; icon: string }[] = [
 type Popover = { mode: "create" | "edit"; kind: "dimension" | "callout" | "label"; x: number; y: number; value: string; id?: string };
 type HotspotDraft = { text: string; desc: string; mediaType: MediaType; targetScene: string; file: File | null };
 
+const TYPE_ICON: Record<Annotation["type"], string> = {
+  dimension: "/icons/tool-dimension.svg",
+  callout: "/icons/tool-callout.svg",
+  label: "/icons/tool-label.svg",
+  hotspot: "/icons/tool-hotspot.svg",
+};
+
+const TYPE_LABEL: Record<Annotation["type"], string> = {
+  dimension: "Размер",
+  callout: "Выноска",
+  label: "Надпись",
+  hotspot: "Заметка",
+};
+
 export function PanoramaWorkspace({
   mode,
   project,
@@ -1084,17 +1098,73 @@ export function PanoramaWorkspace({
           <aside className={styles.elements}>
             <header>
               <strong>Элементы</strong>
-              <span>{shown.length}</span>
+              <span className={styles.countPill}>{shown.length}</span>
             </header>
             <div className={styles.list}>
               {shown.length === 0 && <p className={styles.empty}>На этой съёмке пока пусто</p>}
-              {shown.map((item) => (
-                <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
-                  <i style={{ background: layerMeta(project, item.layer).color }} />
-                  <span>{item.text || "Без текста"}{item.type === "dimension" ? " мм" : ""}</span>
-                  <button type="button" aria-label="Удалить" onClick={(event) => { event.stopPropagation(); setPendingDelete(item.id); }}>×</button>
-                </div>
-              ))}
+              {layers.map((section) => {
+                const items = shown.filter((item) => item.layer === section.id);
+                if (!items.length) return null;
+                return (
+                  <section key={section.id} className={styles.elementGroup}>
+                    <div className={styles.elementGroupHead} style={{ "--layer": section.color } as CSSProperties}>
+                      <i style={{ background: section.color }} />
+                      <strong>{section.name}</strong>
+                      <em>{items.length}</em>
+                    </div>
+                    {items.map((item) => {
+                      const meta = layerMeta(project, item.layer);
+                      const title = item.type === "dimension"
+                        ? `${item.text || "—"} мм`
+                        : (item.text || "Без текста");
+                      return (
+                        <div
+                          key={item.id}
+                          className={item.id === selectedId ? styles.cardOn : styles.card}
+                          style={{ "--layer": meta.color } as CSSProperties}
+                          onClick={() => setSelectedId(item.id)}
+                        >
+                          <span className={styles.cardAccent} aria-hidden />
+                          <span
+                            className={styles.cardIcon}
+                            style={{ "--icon": `url(${TYPE_ICON[item.type]})`, color: meta.color } as CSSProperties}
+                            aria-hidden
+                          />
+                          <div className={styles.cardBody}>
+                            <span className={styles.cardTitle}>{title}</span>
+                            <span className={styles.cardMeta}>
+                              <em style={{ background: `${meta.color}22`, color: meta.color }}>{meta.short}</em>
+                              <small>{TYPE_LABEL[item.type]}</small>
+                            </span>
+                          </div>
+                          <button type="button" aria-label="Удалить" onClick={(event) => { event.stopPropagation(); setPendingDelete(item.id); }}>×</button>
+                        </div>
+                      );
+                    })}
+                  </section>
+                );
+              })}
+              {shown.some((item) => !layers.some((section) => section.id === item.layer)) && (
+                <section className={styles.elementGroup}>
+                  <div className={styles.elementGroupHead}>
+                    <strong>Прочее</strong>
+                  </div>
+                  {shown.filter((item) => !layers.some((section) => section.id === item.layer)).map((item) => (
+                    <div key={item.id} className={item.id === selectedId ? styles.cardOn : styles.card} onClick={() => setSelectedId(item.id)}>
+                      <span
+                        className={styles.cardIcon}
+                        style={{ "--icon": `url(${TYPE_ICON[item.type]})` } as CSSProperties}
+                        aria-hidden
+                      />
+                      <div className={styles.cardBody}>
+                        <span className={styles.cardTitle}>{item.text || "Без текста"}</span>
+                        <span className={styles.cardMeta}><small>{TYPE_LABEL[item.type]}</small></span>
+                      </div>
+                      <button type="button" aria-label="Удалить" onClick={(event) => { event.stopPropagation(); setPendingDelete(item.id); }}>×</button>
+                    </div>
+                  ))}
+                </section>
+              )}
             </div>
             {selected?.type === "dimension" && (
               <div className={styles.nudge}>
