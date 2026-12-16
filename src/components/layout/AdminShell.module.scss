@@ -54,7 +54,19 @@
 .crumb { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
-.num { width: 28px; height: 28px; border-radius: 50%; background: var(--action); color: var(--action-ink); display: inline-grid; place-items: center; font-weight: 700; }
+.num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--action-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--line); }
 .dot.done { background: #174c3b; border-color: #174c3b; }
 .dot.progress { border-color: var(--eom); }
@@ -62,7 +74,26 @@
 .planBoxAdding { cursor: crosshair; }
 .planBox img { width: 100%; display: block; }
 .planEmpty { min-height: 220px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
-.pin { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--action); transform: translate(-50%, -50%); font-size: 11px; font-weight: 700; }
+.pin {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--action-ink);
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+}
 .tabs { display: flex; gap: 8px; margin: 12px 0; }
 .note, .warn { color: var(--muted); font-size: 12px; }
 .warn { color: #9a3412; }

@@ -101,7 +101,6 @@ export function ObjectScreen() {
                 })}
               </tbody>
             </table>
-            <p className={styles.note}>● готово — есть разметка слоя. ○ в работе — есть панорама. ○ нет данных — пустая точка.</p>
           </div>
         )
       )}

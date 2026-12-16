@@ -79,8 +79,6 @@ export function PanoramaWorkspace({
   captureIdRef.current = capture?.id || "";
   const previewForRef = useRef(previewFor);
   previewForRef.current = previewFor;
-  const [status, setStatus] = useState("Перетаскивайте панораму, чтобы осмотреться");
-
   const mountRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const linesRef = useRef<SVGGElement>(null);
@@ -385,7 +383,6 @@ export function PanoramaWorkspace({
           draw.a = found;
           draw.b = found.clone();
           draw.step = 1;
-          setStatus(live.tool === "dimension" ? "Вторая точка размера. Shift — ортогонально" : "Вторая точка: полка выноски");
         } else {
           draw.b = event.shiftKey && live.tool === "dimension" && draw.a ? snap(draw.a, found) : found;
           draw.step = 2;
@@ -728,7 +725,6 @@ export function PanoramaWorkspace({
                 <button type="button" onClick={() => setLayer(id)}>
                   <i style={{ background: LAYER_META[id].color }} />
                   {LAYER_META[id].name}
-                  {layer === id ? " · слой записи" : ""}
                 </button>
                 <button
                   type="button"
@@ -922,7 +918,6 @@ export function PanoramaWorkspace({
             </div>
           </div>
           )}
-          <p className={styles.hint}>{mode === "viewer" ? "Ведите пальцем или мышью, чтобы осмотреться" : status}</p>
         </div>
 
         {mode === "editor" && (

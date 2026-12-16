@@ -261,8 +261,8 @@
   position: absolute;
   z-index: 4;
   left: 12px;
-  bottom: 52px;
-  min-height: 32px;
+  bottom: 12px;
+  min-height: 28px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -320,7 +320,6 @@
 }
 .pinName { left: calc(100% + 8px); }
 .pinNameLeft { right: calc(100% + 8px); }
-.hint { position: absolute; z-index: 3; left: 12px; bottom: 8px; margin: 0; font-size: 11px; color: var(--soft); background: rgba(255,255,255,.8); padding: 2px 6px; border-radius: 4px; }
 .errorBanner {
   position: absolute;
   z-index: 4;
@@ -480,6 +479,5 @@
   .tools { display: flex; gap: 6px; overflow: auto; }
   .tool, .toolOn, .lock { width: auto; }
   .plan { bottom: 64px; }
-  .hint { display: none; }
   .shotSlider { max-width: calc(100% - 24px); }
 }
