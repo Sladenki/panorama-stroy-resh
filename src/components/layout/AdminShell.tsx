@@ -9,9 +9,8 @@ import styles from "./AdminShell.module.scss";
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const current = path.endsWith("/") ? path : `${path}/`;
-  const { index, projects } = useCatalog();
+  const { index } = useCatalog();
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const remarks = projects.reduce((sum, project) => sum + project.remarks.length, 0);
   const staff = index?.staff;
 
   useEffect(() => {
@@ -26,9 +25,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setTheme(next);
   }
 
-  const items: { href: string; label: string; icon: string; count?: number }[] = [
+  const items: { href: string; label: string; icon: string }[] = [
     { href: "/admin/", label: "Объекты", icon: "/icons/nav-overview.svg" },
-    { href: "/admin/remarks/", label: "Замечания", icon: "/icons/nav-callout.svg", count: remarks },
     { href: "/admin/documents/", label: "Акты и документы", icon: "/icons/nav-document.svg" },
     { href: "/admin/qr/", label: "QR-коды", icon: "/icons/nav-qr.svg" },
   ];
@@ -48,7 +46,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Link key={item.href} href={item.href} className={current === item.href ? styles.active : ""}>
               <span className={styles.navIcon} style={{ "--icon": `url(${item.icon})` } as CSSProperties} />
               {item.label}
-              {item.count ? <span className={styles.badge}>{item.count}</span> : null}
             </Link>
           ))}
         </nav>
