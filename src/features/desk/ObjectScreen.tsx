@@ -161,8 +161,14 @@ export function ObjectScreen() {
       {confirmDelete && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmDelete(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(project.id); window.location.href = "/admin/"; }}>
-            <h3>Удалить объект?</h3>
-            <p>«{project.title}» и его помещения пропадут из каталога.</p>
+            <header>
+              <div>
+                <h3>Удалить объект?</h3>
+                <p>{project.title}</p>
+              </div>
+              <button type="button" className={styles.dialogClose} aria-label="Закрыть" onClick={() => setConfirmDelete(false)}>×</button>
+            </header>
+            <p>Планы, точки и заметки объекта будут удалены без возможности восстановления.</p>
             <div className={styles.dialogActions}>
               <button type="button" className={styles.quiet} onClick={() => setConfirmDelete(false)}>Отмена</button>
               <button type="submit" className={styles.danger}>Удалить</button>

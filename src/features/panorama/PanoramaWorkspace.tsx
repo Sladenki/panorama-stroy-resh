@@ -7,6 +7,7 @@ import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/type
 import { roomPublicPath } from "@/lib/data";
 import { allocateLayerId, layerMeta, nextLayerColor, projectLayers, shortFromName, visibilityMap } from "@/lib/layers";
 import { activePoint, dateFromFileName, formatRuDate, listRoomShots, patchProject, roomShotsOnDate, todayIso, uniqueCaptureDates } from "@/lib/project";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
 import { proceduralTexture } from "./procedural";
@@ -37,6 +38,23 @@ const TYPE_LABEL: Record<Annotation["type"], string> = {
   label: "Надпись",
   hotspot: "Заметка",
 };
+
+const MEDIA_TITLE: Record<MediaType, string> = {
+  photo: "Фото",
+  video: "Видео",
+  doc: "Документ",
+  scene: "Переход",
+};
+
+function fileExt(name: string) {
+  return (name.match(/\.([a-z0-9]+)$/i)?.[1] || "FILE").toUpperCase();
+}
+
+function formatBytes(size: number) {
+  if (size < 1024) return `${size} Б`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1).replace(".", ",")} КБ`;
+  return `${(size / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
+}
 
 export function PanoramaWorkspace({
   mode,
@@ -90,6 +108,8 @@ export function PanoramaWorkspace({
   const [localPreview, setLocalPreview] = useState<Record<string, string>>({});
   const [layerDraft, setLayerDraft] = useState<{ mode: "add" } | { mode: "rename"; id: LayerId } | null>(null);
   const [layerName, setLayerName] = useState("");
+  const [layerError, setLayerError] = useState("");
+  const [datesOpen, setDatesOpen] = useState(false);
   const [pendingLayerDelete, setPendingLayerDelete] = useState<LayerId | null>(null);
   const captureIdRef = useRef(capture?.id || "");
   captureIdRef.current = capture?.id || "";
@@ -550,6 +570,7 @@ export function PanoramaWorkspace({
         setPopover(null);
         setHotspotOpen(false);
         setEditingHotspotId(null);
+        setDatesOpen(false);
         setMedia(null);
         setPendingDelete(null);
         setSelectedId(null);
@@ -805,6 +826,15 @@ export function PanoramaWorkspace({
   function saveLayerDraft() {
     const name = layerName.trim();
     if (!name || !layerDraft) return;
+    const taken = projectLayers(project).some((item) => (
+      item.name.toLowerCase() === name.toLowerCase()
+      && (layerDraft.mode === "add" || item.id !== layerDraft.id)
+    ));
+    if (taken) {
+      setLayerError("Раздел с таким названием уже есть");
+      return;
+    }
+    setLayerError("");
     if (layerDraft.mode === "add") {
       mutateProject((draft) => {
         const current = projectLayers(draft);
@@ -961,7 +991,7 @@ export function PanoramaWorkspace({
             <div className={styles.toolDivider} />
             <div className={styles.layersHead}>
               <p>Разделы</p>
-              <button type="button" className={styles.layerAdd} onClick={() => { setLayerDraft({ mode: "add" }); setLayerName(""); }}>+ Раздел</button>
+              <button type="button" className={styles.layerAdd} onClick={() => { setLayerDraft({ mode: "add" }); setLayerName(""); setLayerError(""); }}>+ Раздел</button>
             </div>
             {layers.map((item) => (
               <div key={item.id} className={styles.layerRow}>
@@ -969,7 +999,7 @@ export function PanoramaWorkspace({
                   <i style={{ background: item.color }} />
                   {item.name}
                 </button>
-                <button type="button" className={styles.layerEdit} aria-label={`Переименовать ${item.name}`} onClick={() => { setLayerDraft({ mode: "rename", id: item.id }); setLayerName(item.name); }}>✎</button>
+                <button type="button" className={styles.layerEdit} aria-label={`Переименовать ${item.name}`} onClick={() => { setLayerDraft({ mode: "rename", id: item.id }); setLayerName(item.name); setLayerError(""); }}>✎</button>
                 <button
                   type="button"
                   className={visible[item.id] ? styles.layerSwitchOn : styles.layerSwitch}
@@ -997,31 +1027,43 @@ export function PanoramaWorkspace({
           }}
         >
           <div className={styles.dates}>
-            <label className={styles.dateLabel}>
+            <button
+              type="button"
+              className={styles.dateTrigger}
+              aria-label="Дата съёмки"
+              aria-expanded={datesOpen}
+              disabled={!captureDates.length}
+              onClick={() => setDatesOpen((open) => !open)}
+            >
               <span>Съёмка</span>
-              {captureDates.length ? (
-                <select
-                  value={capture?.date || ""}
-                  aria-label="Дата съёмки"
-                  onChange={(event) => {
-                    const shots = roomShotsOnDate(room, event.target.value);
-                    const keep = shots.find((item) => item.pointId === point?.id && item.capture.id === capture?.id) || shots.at(-1);
-                    if (keep) openShot(keep.pointId, keep.capture.id);
-                  }}
-                >
-                  {captureDates.map((date) => {
-                    const count = roomShotsOnDate(room, date).length;
-                    return (
-                      <option key={date} value={date}>
-                        {formatRuDate(date)}{count > 1 ? ` · ${count}` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              ) : (
-                <em>нет фото</em>
-              )}
-            </label>
+              <strong>{captureDates.length ? formatRuDate(capture?.date || captureDates[0]) : "нет фото"}</strong>
+            </button>
+            {datesOpen && captureDates.length > 0 && (
+              <div className={styles.dateMenu} role="listbox" aria-label="Даты съёмки">
+                {captureDates.map((date) => {
+                  const count = roomShotsOnDate(room, date).length;
+                  const active = date === (capture?.date || "");
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={active ? styles.dateOptionOn : styles.dateOption}
+                      onClick={() => {
+                        const shots = roomShotsOnDate(room, date);
+                        const keep = shots.find((item) => item.pointId === point?.id && item.capture.id === capture?.id) || shots.at(-1);
+                        if (keep) openShot(keep.pointId, keep.capture.id);
+                        setDatesOpen(false);
+                      }}
+                    >
+                      <b>{formatRuDate(date)}</b>
+                      {count > 1 ? <em>{count}</em> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div ref={mountRef} className={styles.mount} />
           <svg className={styles.overlay}>
@@ -1301,30 +1343,57 @@ export function PanoramaWorkspace({
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) { setHotspotOpen(false); setEditingHotspotId(null); } }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveHotspot(); }}>
             <header>
-              <h2>{editingHotspotId ? "Изменить заметку" : "Заметка"}</h2>
+              <div>
+                <h2>Заметка · {MEDIA_TITLE[hotspot.mediaType]}</h2>
+                <p>
+                  {hotspot.mediaType === "scene"
+                    ? `${room?.title || "Помещение"}${point ? ` · ${point.title}` : ""}`
+                    : hotspot.file
+                      ? "Файл выбран"
+                      : editingHotspotId
+                        ? "Файл уже прикреплён"
+                        : "Выберите файл"}
+                </p>
+              </div>
               <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => { setHotspotOpen(false); setEditingHotspotId(null); }}>×</button>
             </header>
             <div className={styles.dialogBody}>
               <div className={styles.mediaTypes}>
                 {(["photo", "video", "doc", "scene"] as MediaType[]).map((kind) => (
                   <button key={kind} type="button" className={hotspot.mediaType === kind ? styles.presetOn : styles.preset} onClick={() => setHotspot({ ...hotspot, mediaType: kind })}>
-                    {kind === "photo" ? "Фото" : kind === "video" ? "Видео" : kind === "doc" ? "Документ" : "Переход"}
+                    {MEDIA_TITLE[kind]}
                   </button>
                 ))}
               </div>
-              <label>Подпись<input value={hotspot.text} onChange={(event) => setHotspot({ ...hotspot, text: event.target.value })} required /></label>
-              <label>Описание<textarea value={hotspot.desc} rows={3} onChange={(event) => setHotspot({ ...hotspot, desc: event.target.value })} /></label>
               {hotspot.mediaType === "scene" ? (
                 <label>Куда перейти
-                  <select value={hotspot.targetScene} onChange={(event) => setHotspot({ ...hotspot, targetScene: event.target.value })}>
-                    <option value="">Выберите помещение</option>
-                    {project.rooms.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                  </select>
+                  <SelectMenu
+                    value={hotspot.targetScene}
+                    placeholder="Выберите помещение"
+                    ariaLabel="Помещение для перехода"
+                    options={[
+                      { value: "", label: "Выберите помещение" },
+                      ...project.rooms.map((item) => ({ value: item.id, label: item.title })),
+                    ]}
+                    onChange={(next) => setHotspot({ ...hotspot, targetScene: next })}
+                  />
                 </label>
               ) : (
-                <label>Файл<input type="file" onChange={(event) => setHotspot({ ...hotspot, file: event.target.files?.[0] || null })} /></label>
+                <label className={styles.fileCard}>
+                  <span className={styles.fileBadge}>{hotspot.file ? fileExt(hotspot.file.name) : "FILE"}</span>
+                  <span className={styles.fileMeta}>
+                    <strong>{hotspot.file?.name || "Файл не выбран"}</strong>
+                    <small>{hotspot.file ? formatBytes(hotspot.file.size) : "JPG, PNG, MP4 или PDF"}</small>
+                  </span>
+                  <em>{hotspot.file ? "Заменить" : "Выбрать"}</em>
+                  <input
+                    type="file"
+                    accept={hotspot.mediaType === "photo" ? "image/*" : hotspot.mediaType === "video" ? "video/*" : ".pdf,.doc,.docx,.png,.jpg"}
+                    onChange={(event) => setHotspot({ ...hotspot, file: event.target.files?.[0] || null })}
+                  />
+                </label>
               )}
-              <p className={styles.note}>Файл остаётся у вас. После сохранения скачайте его вместе с JSON и положите на хостинг по пути из файла.</p>
+              <label>Подпись<input value={hotspot.text} onChange={(event) => setHotspot({ ...hotspot, text: event.target.value })} required /></label>
             </div>
             <footer>
               <button type="button" className={styles.btnGhost} onClick={() => { setHotspotOpen(false); setEditingHotspotId(null); }}>Отмена</button>
@@ -1346,11 +1415,12 @@ export function PanoramaWorkspace({
                 <input
                   autoFocus
                   value={layerName}
-                  onChange={(event) => setLayerName(event.target.value)}
-                  placeholder="Например: Вентиляция"
+                  onChange={(event) => { setLayerName(event.target.value); setLayerError(""); }}
+                  placeholder="Вентиляция"
                   required
                 />
               </label>
+              {layerError ? <p className={styles.fieldError}>{layerError}</p> : null}
             </div>
             <footer>
               <button type="button" className={styles.btnGhost} onClick={() => setLayerDraft(null)}>Отмена</button>

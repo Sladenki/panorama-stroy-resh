@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import styles from "@/components/layout/AdminShell.module.scss";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { useCatalog } from "@/features/catalog";
 import { cardCanvas, canvasPdf, qrDataUrl, qrSvg } from "@/features/qr";
 import { absoluteRoomUrl } from "@/lib/data";
@@ -71,9 +72,12 @@ export function QrScreen() {
         </div>
       </div>
       <label className={styles.field}>Объект
-        <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
-          {projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-        </select>
+        <SelectMenu
+          value={project.id}
+          ariaLabel="Объект"
+          options={projects.map((item) => ({ value: item.id, label: item.title }))}
+          onChange={setProjectId}
+        />
       </label>
       <div className={styles.cards}>
         {project.rooms.map((room) => (

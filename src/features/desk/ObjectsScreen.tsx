@@ -20,7 +20,7 @@ const FILTERS: { id: "all" | Exclude<ProjectStatus, "demo">; label: string }[] =
 export function ObjectsScreen() {
   const { projects, updateProject, removeProject, issues, ready } = useCatalog();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
-  const [draft, setDraft] = useState<{ id?: string; title: string; subtitle: string } | null>(null);
+  const [draft, setDraft] = useState<{ id?: string; title: string; subtitle: string; meta: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
   const counts = useMemo(() => ({
     all: projects.length,
@@ -37,13 +37,13 @@ export function ObjectsScreen() {
     if (draft.id) {
       const current = projects.find((item) => item.id === draft.id);
       if (!current) return;
-      updateProject({ ...current, title: name, subtitle: draft.subtitle.trim() });
+      updateProject({ ...current, title: name, subtitle: draft.subtitle.trim(), meta: draft.meta.trim() });
     } else {
       updateProject({
         id: allocateProjectId(name, projects.map((item) => item.id)),
         title: name,
         subtitle: draft.subtitle.trim(),
-        meta: "",
+        meta: draft.meta.trim(),
         status: "active",
         layers: DEFAULT_LAYERS.map((layer) => ({ ...layer })),
         progress: emptyProgress(DEFAULT_LAYERS),
@@ -65,7 +65,10 @@ export function ObjectsScreen() {
       {issues.filter((item) => item.level === "error").map((item) => <p key={item.message} className={styles.warn}>{item.message}</p>)}
       <div className={styles.pageTitle}>
         <h2>Объекты</h2>
-        <button type="button" className={styles.addBtn} onClick={() => setDraft({ title: "", subtitle: "" })}>+ Новый объект</button>
+        <button type="button" className={styles.addBtn} onClick={() => setDraft({ title: "", subtitle: "", meta: "" })}>
+          <span className={styles.addMark} aria-hidden>+</span>
+          Новый объект
+        </button>
       </div>
       <div className={styles.filters}>
         {FILTERS.map((item) => (
@@ -99,7 +102,7 @@ export function ObjectsScreen() {
                   <button
                     type="button"
                     className={styles.textBtn}
-                    onClick={() => setDraft({ id: project.id, title: project.title, subtitle: project.subtitle })}
+                    onClick={() => setDraft({ id: project.id, title: project.title, subtitle: project.subtitle, meta: project.meta || "" })}
                   >
                     Изменить
                   </button>
@@ -116,12 +119,18 @@ export function ObjectsScreen() {
       {draft && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setDraft(null); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveDraft(); }}>
-            <h3>{draft.id ? "Изменить объект" : "Новый объект"}</h3>
+            <header>
+              <h3>{draft.id ? "Изменить объект" : "Новый объект"}</h3>
+              <button type="button" className={styles.dialogClose} aria-label="Закрыть" onClick={() => setDraft(null)}>×</button>
+            </header>
             <label className={styles.field}>Название
               <input autoFocus value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} required />
             </label>
-            <label className={styles.field}>Подпись
-              <input value={draft.subtitle} onChange={(event) => setDraft({ ...draft, subtitle: event.target.value })} placeholder="Необязательно" />
+            <label className={styles.field}>Адрес
+              <input value={draft.subtitle} onChange={(event) => setDraft({ ...draft, subtitle: event.target.value })} />
+            </label>
+            <label className={styles.field}>Кадастровый номер
+              <input value={draft.meta} onChange={(event) => setDraft({ ...draft, meta: event.target.value })} />
             </label>
             <div className={styles.dialogActions}>
               <button type="button" className={styles.quiet} onClick={() => setDraft(null)}>Отмена</button>
@@ -133,8 +142,14 @@ export function ObjectsScreen() {
       {pendingDelete && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(pendingDelete.id); setPendingDelete(null); }}>
-            <h3>Удалить объект?</h3>
-            <p>«{pendingDelete.title}» и его помещения пропадут из каталога.</p>
+            <header>
+              <div>
+                <h3>Удалить объект?</h3>
+                <p>{pendingDelete.title}</p>
+              </div>
+              <button type="button" className={styles.dialogClose} aria-label="Закрыть" onClick={() => setPendingDelete(null)}>×</button>
+            </header>
+            <p>Планы, точки и заметки объекта будут удалены без возможности восстановления.</p>
             <div className={styles.dialogActions}>
               <button type="button" className={styles.quiet} onClick={() => setPendingDelete(null)}>Отмена</button>
               <button type="submit" className={styles.danger}>Удалить</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { useCatalog } from "@/features/catalog";
 import { formatRuDate, patchProject } from "@/lib/project";
 import styles from "@/components/layout/AdminShell.module.scss";
@@ -32,9 +33,12 @@ export function DocumentsScreen() {
             setTitle("");
           }}>
             <label className={styles.field}>Объект
-              <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
-                {projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-              </select>
+              <SelectMenu
+                value={project.id}
+                ariaLabel="Объект"
+                options={projects.map((item) => ({ value: item.id, label: item.title }))}
+                onChange={setProjectId}
+              />
             </label>
             <label className={styles.field}>Название<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
             <label className={styles.field}>Путь на хостинге<input value={href} onChange={(event) => setHref(event.target.value)} /></label>
