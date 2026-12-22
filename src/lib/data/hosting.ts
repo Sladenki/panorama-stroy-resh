@@ -20,7 +20,7 @@ export function clearSaveKey() {
 export async function probeHosting(): Promise<HostingProbe> {
   try {
     const response = await fetch("/save.php", { cache: "no-store" });
-    const data = (await response.json()) as { ok?: boolean; configured?: boolean };
+    const data = (await response.json()) as { ok?: boolean; configured?: boolean; local?: boolean };
     if (!response.ok || !data.ok) return { available: false, configured: false, local: false };
     return { available: true, configured: Boolean(data.configured), local: Boolean(data.local) };
   } catch {

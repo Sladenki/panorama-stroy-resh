@@ -1,0 +1,7 @@
+# PHP must handle save.php on shared hosting.
+<Files "save.php">
+  Require all granted
+</Files>
+<Files "save-config.php">
+  Require all denied
+</Files>
