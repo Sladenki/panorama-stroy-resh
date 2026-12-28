@@ -27,7 +27,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const items: { href: string; label: string; icon: string }[] = [
     { href: "/admin/", label: "Объекты", icon: "/icons/nav-overview.svg" },
-    { href: "/admin/documents/", label: "Акты и документы", icon: "/icons/nav-document.svg" },
     { href: "/admin/qr/", label: "QR-коды", icon: "/icons/nav-qr.svg" },
   ];
 
