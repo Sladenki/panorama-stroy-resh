@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import * as THREE from "three";
-import type { Annotation, LayerId, MediaType, Project, ToolId } from "@/lib/types";
+import type { Annotation, LayerId, MediaType, Project, Room, ToolId } from "@/lib/types";
 import { roomPublicPath } from "@/lib/data";
-import { allocateLayerId, layerMeta, nextLayerColor, projectLayers, shortFromName, visibilityMap } from "@/lib/layers";
-import { activePoint, dateFromFileName, formatRuDate, listRoomShots, patchProject, roomShotsOnDate, todayIso, uniqueCaptureDates } from "@/lib/project";
+import { allocateLayerId, ensureRoomLayers, layerMeta, nextLayerColor, roomLayers, shortFromName, visibilityMap } from "@/lib/layers";
+import { activePoint, dateFromFileName, formatRuDate, listRoomShots, nextShotOrder, patchProject, removeRoomCapture, removeRoomCapturesOnDate, reorderRoomShots, roomShotsOnDate, shotKey, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
@@ -79,7 +79,7 @@ export function PanoramaWorkspace({
   previewFor?: (src: string) => string | undefined;
 }) {
   const room = project.rooms.find((item) => item.id === roomId) || project.rooms[0];
-  const layers = projectLayers(project);
+  const layers = roomLayers(project, room);
   const [pointId, setPointId] = useState(room?.points[0]?.id || "");
   const point = room ? activePoint(room, pointId) : null;
   const [captureId, setCaptureId] = useState(point?.captures.at(-1)?.id || "");
@@ -113,6 +113,10 @@ export function PanoramaWorkspace({
   const [layerError, setLayerError] = useState("");
   const [datesOpen, setDatesOpen] = useState(false);
   const [pendingLayerDelete, setPendingLayerDelete] = useState<LayerId | null>(null);
+  const [pendingShotDelete, setPendingShotDelete] = useState<"photo" | "shoot" | null>(null);
+  const [shotDateDraft, setShotDateDraft] = useState("");
+  const [dragShotKey, setDragShotKey] = useState<string | null>(null);
+  const planImageRef = useRef<HTMLDivElement | null>(null);
   const captureIdRef = useRef(capture?.id || "");
   captureIdRef.current = capture?.id || "";
   const previewForRef = useRef(previewFor);
@@ -157,14 +161,14 @@ export function PanoramaWorkspace({
   }, []);
 
   useEffect(() => {
-    const next = projectLayers(project);
+    const next = roomLayers(project, room);
     setVisible((current) => {
       const map: Record<LayerId, boolean> = {};
       for (const item of next) map[item.id] = current[item.id] ?? true;
       return map;
     });
     setLayer((current) => (next.some((item) => item.id === current) ? current : next[0]?.id || current));
-  }, [project.layers, project.id]);
+  }, [project.layers, project.id, room?.id, room?.layers]);
 
   useEffect(() => {
     if (!popover) return;
@@ -351,7 +355,11 @@ export function PanoramaWorkspace({
         locked: live.locked,
         selectedId: live.selectedId,
         visible: live.visible,
-        layerColor: (id) => layerMeta(propsRef.current.project, id).color,
+        layerColor: (id) => {
+          const currentProject = propsRef.current.project;
+          const currentRoom = currentProject.rooms.find((item) => item.id === (propsRef.current.roomId || roomId)) || currentProject.rooms[0];
+          return layerMeta(currentProject, id, currentRoom).color;
+        },
         onSelect: (id) => setSelectedId(id),
         onEdit: (id, x, y) => {
           const item = annRef.current.find((entry) => entry.id === id);
@@ -836,15 +844,17 @@ export function PanoramaWorkspace({
     const label = formatRuDate(date);
     const added: { id: string; src: string; file: File; pointId: string }[] = [];
     mutateProject((draft) => {
-      const target = draft.rooms.find((item) => item.id === room.id)?.points[0];
-      if (!target) return;
+      const targetRoom = draft.rooms.find((item) => item.id === room.id);
+      const target = targetRoom?.points[0];
+      if (!target || !targetRoom) return;
       for (const file of files) {
-        const ext = file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".jpg";
+        const rawExt = file.name.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() || ".jpg";
+        const ext = [".jpg", ".jpeg", ".png", ".webp"].includes(rawExt) ? rawExt : ".jpg";
         let index = target.captures.filter((item) => item.date === date).length + 1;
         while (target.captures.some((item) => item.id === `${date}-${index}`)) index += 1;
         const id = `${date}-${index}`;
-        const src = `/panoramas/${project.id}/${room.id}/${target.id}/${id}${ext.toLowerCase()}`;
-        target.captures.push({ id, date, label, src });
+        const src = `/panoramas/${project.id}/${room.id}/${target.id}/${id}${ext}`;
+        target.captures.push({ id, date, label, src, order: nextShotOrder(targetRoom) });
         added.push({ id, src, file, pointId: target.id });
       }
     });
@@ -860,6 +870,71 @@ export function PanoramaWorkspace({
     } catch {
       notify("Съёмка добавлена, но файл может пропасть после обновления страницы.");
     }
+  }
+
+  function openNeighborShot(roomAfter: Room | undefined) {
+    const shots = listRoomShots(roomAfter);
+    const next = shots.find((item) => item.capture.date === capture?.date) || shots[0];
+    if (next) openShot(next.pointId, next.capture.id);
+    else {
+      setCaptureId("");
+      setPointId(roomAfter?.points[0]?.id || "");
+    }
+  }
+
+  function confirmShotDelete() {
+    if (!room || !pendingShotDelete) return;
+    const modeDelete = pendingShotDelete;
+    mutateProject((draft) => {
+      const target = draft.rooms.find((item) => item.id === room.id);
+      if (!target) return;
+      if (modeDelete === "shoot" && capture?.date) removeRoomCapturesOnDate(target, capture.date);
+      else if (point && capture) removeRoomCapture(target, point.id, capture.id);
+    });
+    setPendingShotDelete(null);
+    const nextRoom = patchProject(project, (draft) => {
+      const target = draft.rooms.find((item) => item.id === room.id);
+      if (!target) return;
+      if (modeDelete === "shoot" && capture?.date) removeRoomCapturesOnDate(target, capture.date);
+      else if (point && capture) removeRoomCapture(target, point.id, capture.id);
+    }).rooms.find((item) => item.id === room.id);
+    openNeighborShot(nextRoom);
+    notify(modeDelete === "shoot" ? "Съёмка удалена" : "Фото удалено");
+  }
+
+  function moveShot(fromKey: string, toKey: string) {
+    if (!room || fromKey === toKey) return;
+    const keys = listRoomShots(room).map((item) => shotKey(item.pointId, item.capture.id));
+    const from = keys.indexOf(fromKey);
+    const to = keys.indexOf(toKey);
+    if (from < 0 || to < 0) return;
+    const next = [...keys];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    mutateProject((draft) => {
+      const target = draft.rooms.find((item) => item.id === room.id);
+      if (target) reorderRoomShots(target, next);
+    });
+  }
+
+  function shiftShot(delta: number) {
+    if (!capture || dayIndex < 0) return;
+    const target = dayShots[dayIndex + delta];
+    if (!target || !point) return;
+    moveShot(shotKey(point.id, capture.id), shotKey(target.pointId, target.capture.id));
+  }
+
+  function saveShotDate(date: string) {
+    if (!room || !point || !capture || !date) return;
+    mutateProject((draft) => {
+      const targetPoint = draft.rooms.find((item) => item.id === room.id)?.points.find((item) => item.id === point.id);
+      const target = targetPoint?.captures.find((item) => item.id === capture.id);
+      if (!target) return;
+      target.date = date;
+      target.label = formatRuDate(date);
+    });
+    setShotDateDraft("");
+    notify(`Фото перенесено на ${formatRuDate(date)}`);
   }
 
   function addRoomAt(x: number, y: number) {
@@ -883,7 +958,7 @@ export function PanoramaWorkspace({
   function saveLayerDraft() {
     const name = layerName.trim();
     if (!name || !layerDraft) return;
-    const taken = projectLayers(project).some((item) => (
+    const taken = roomLayers(project, room).some((item) => (
       item.name.toLowerCase() === name.toLowerCase()
       && (layerDraft.mode === "add" || item.id !== layerDraft.id)
     ));
@@ -894,16 +969,19 @@ export function PanoramaWorkspace({
     setLayerError("");
     if (layerDraft.mode === "add") {
       mutateProject((draft) => {
-        const current = projectLayers(draft);
+        const target = draft.rooms.find((item) => item.id === room?.id);
+        if (!target) return;
+        const current = ensureRoomLayers(draft, target);
         const id = allocateLayerId(name, current);
-        draft.layers = [...current, { id, name, short: shortFromName(name), color: nextLayerColor(current) }];
-        draft.progress = { ...draft.progress, [id]: 0 };
+        target.layers = [...current, { id, name, short: shortFromName(name), color: nextLayerColor(current) }];
       });
-      notify(`Раздел «${name}» добавлен`);
+      notify(`Раздел «${name}» добавлен в это помещение`);
     } else {
       const id = layerDraft.id;
       mutateProject((draft) => {
-        draft.layers = projectLayers(draft).map((item) => (
+        const target = draft.rooms.find((item) => item.id === room?.id);
+        if (!target) return;
+        target.layers = ensureRoomLayers(draft, target).map((item) => (
           item.id === id ? { ...item, name, short: shortFromName(name) } : item
         ));
       });
@@ -913,7 +991,7 @@ export function PanoramaWorkspace({
   }
 
   function askRemoveLayer(id: LayerId) {
-    if (projectLayers(project).length <= 1) {
+    if (roomLayers(project, room).length <= 1) {
       notify("Нужен хотя бы один раздел");
       return;
     }
@@ -923,19 +1001,14 @@ export function PanoramaWorkspace({
   function confirmRemoveLayer() {
     const id = pendingLayerDelete;
     if (!id) return;
-    const current = projectLayers(project);
+    const current = roomLayers(project, room);
     const fallback = current.find((item) => item.id !== id)?.id || id;
     mutateProject((draft) => {
-      draft.layers = projectLayers(draft).filter((item) => item.id !== id);
-      if (draft.progress) {
-        const next = { ...draft.progress };
-        delete next[id];
-        draft.progress = next;
-      }
-      for (const entry of draft.rooms) {
-        for (const point of entry.points) {
-          point.annotations = point.annotations.filter((item) => item.layer !== id);
-        }
+      const target = draft.rooms.find((item) => item.id === room?.id);
+      if (!target) return;
+      target.layers = ensureRoomLayers(draft, target).filter((item) => item.id !== id);
+      for (const point of target.points) {
+        point.annotations = point.annotations.filter((item) => item.layer !== id);
       }
     });
     setLayer((active) => (active === id ? fallback : active));
@@ -1014,7 +1087,9 @@ export function PanoramaWorkspace({
               </label>
             </>
           )}
-          <a className={styles.quiet} href={`/admin/qr/?project=${project.id}&room=${room?.id || ""}`}>QR-код</a>
+          {mode === "editor" && (
+            <a className={styles.quiet} href={`/admin/qr/?project=${project.id}&room=${room?.id || ""}`}>QR-код</a>
+          )}
         </div>
       </header>
 
@@ -1095,6 +1170,15 @@ export function PanoramaWorkspace({
               <span>Съёмка</span>
               <strong>{captureDates.length ? formatRuDate(capture?.date || captureDates[0]) : "нет фото"}</strong>
             </button>
+            {mode === "editor" && capture && (
+              <div className={styles.shotTools}>
+                <button type="button" disabled={dayIndex <= 0} onClick={() => shiftShot(-1)}>Раньше</button>
+                <button type="button" disabled={dayIndex < 0 || dayIndex >= dayShots.length - 1} onClick={() => shiftShot(1)}>Позже</button>
+                <button type="button" onClick={() => setShotDateDraft(capture.date)}>Дата фото</button>
+                <button type="button" onClick={() => setPendingShotDelete("photo")}>Удалить фото</button>
+                <button type="button" onClick={() => setPendingShotDelete("shoot")}>Удалить съёмку</button>
+              </div>
+            )}
             {datesOpen && captureDates.length > 0 && (
               <div className={styles.dateMenu} role="listbox" aria-label="Даты съёмки">
                 {captureDates.map((date) => {
@@ -1151,9 +1235,20 @@ export function PanoramaWorkspace({
                       className={current ? styles.shotThumbOn : styles.shotThumb}
                       aria-current={current ? "true" : undefined}
                       aria-label={`Ракурс ${index + 1} из ${dayShots.length}`}
+                      title={mode === "editor" ? "Перетащите, чтобы изменить порядок" : undefined}
+                      draggable={mode === "editor"}
+                      onDragStart={() => { if (mode === "editor") setDragShotKey(shotKey(item.pointId, item.capture.id)); }}
+                      onDragEnd={() => setDragShotKey(null)}
+                      onDragOver={(event) => { if (mode === "editor") event.preventDefault(); }}
+                      onDrop={(event) => {
+                        if (mode !== "editor" || !dragShotKey) return;
+                        event.preventDefault();
+                        moveShot(dragShotKey, shotKey(item.pointId, item.capture.id));
+                        setDragShotKey(null);
+                      }}
                       onClick={() => openShot(item.pointId, item.capture.id)}
                     >
-                      {src ? <img src={src} alt="" /> : <span>{index + 1}</span>}
+                      {src ? <img src={src} alt="" draggable={false} /> : <span>{index + 1}</span>}
                     </button>
                   );
                 })}
@@ -1208,10 +1303,13 @@ export function PanoramaWorkspace({
               className={styles.planStage}
               onClick={(event) => {
                 if (!addingPin || mode !== "editor") return;
-                const rect = event.currentTarget.getBoundingClientRect();
+                const box = planImageRef.current;
+                if (!box) return;
+                const rect = box.getBoundingClientRect();
                 addRoomAt(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
               }}
             >
+              <div className={styles.planImage} ref={planImageRef}>
               {floor?.plan ? (
                 <img
                   src={localPreview[floor.plan] || previewFor?.(floor.plan) || floor.plan}
@@ -1233,7 +1331,7 @@ export function PanoramaWorkspace({
                   onPointerDown={(event) => {
                     if (mode !== "editor" || addingPin) return;
                     event.stopPropagation();
-                    const stage = event.currentTarget.parentElement;
+                    const stage = planImageRef.current;
                     if (!stage) return;
                     const move = (ev: PointerEvent) => {
                       const rect = stage.getBoundingClientRect();
@@ -1261,6 +1359,7 @@ export function PanoramaWorkspace({
                 </button>
                 );
               })}
+              </div>
             </div>
           </div>
           )}
@@ -1285,7 +1384,7 @@ export function PanoramaWorkspace({
                       <em>{items.length}</em>
                     </div>
                     {items.map((item) => {
-                      const meta = layerMeta(project, item.layer);
+                      const meta = layerMeta(project, item.layer, room);
                       const title = item.type === "dimension"
                         ? `${item.text || "—"} мм`
                         : (item.text || "Без текста");
@@ -1526,6 +1625,48 @@ export function PanoramaWorkspace({
         </div>
       )}
 
+      {pendingShotDelete && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingShotDelete(null); }}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); confirmShotDelete(); }}>
+            <header>
+              <h2>{pendingShotDelete === "shoot" ? "Удалить съёмку?" : "Удалить фото?"}</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setPendingShotDelete(null)}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <p>
+                {pendingShotDelete === "shoot"
+                  ? `Все фото помещения за ${formatRuDate(capture?.date)} будут удалены.`
+                  : "Это фото будет удалено из помещения."}
+              </p>
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setPendingShotDelete(null)}>Отмена</button>
+              <button type="submit" className={styles.btnDanger}>Удалить</button>
+            </footer>
+          </form>
+        </div>
+      )}
+
+      {shotDateDraft && capture && (
+        <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setShotDateDraft(""); }}>
+          <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); saveShotDate(shotDateDraft); }}>
+            <header>
+              <h2>Дата фото</h2>
+              <button type="button" className={styles.iconBtn} aria-label="Закрыть" onClick={() => setShotDateDraft("")}>×</button>
+            </header>
+            <div className={styles.dialogBody}>
+              <label>Перенести фото на дату
+                <input type="date" value={shotDateDraft} onChange={(event) => setShotDateDraft(event.target.value)} required />
+              </label>
+            </div>
+            <footer>
+              <button type="button" className={styles.btnGhost} onClick={() => setShotDateDraft("")}>Отмена</button>
+              <button type="submit" className={styles.btnPrimary} disabled={!shotDateDraft}>Сохранить</button>
+            </footer>
+          </form>
+        </div>
+      )}
+
       {pendingDelete && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); confirmDelete(); }}>
@@ -1553,9 +1694,9 @@ export function PanoramaWorkspace({
             </header>
             <div className={styles.dialogBody}>
               <p>
-                {project.rooms.some((entry) => entry.points.some((point) => point.annotations.some((item) => item.layer === pendingLayerDelete)))
-                  ? `Раздел «${layerMeta(project, pendingLayerDelete).name}» и вся разметка в нём будут удалены.`
-                  : `Раздел «${layerMeta(project, pendingLayerDelete).name}» будет удалён.`}
+                {room?.points.some((point) => point.annotations.some((item) => item.layer === pendingLayerDelete))
+                  ? `Раздел «${layerMeta(project, pendingLayerDelete, room).name}» и разметка этого помещения в нём будут удалены.`
+                  : `Раздел «${layerMeta(project, pendingLayerDelete, room).name}» будет удалён из этого помещения.`}
               </p>
             </div>
             <footer>

@@ -103,9 +103,10 @@
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--line); }
 .dot.done { background: #174c3b; border-color: #174c3b; }
 .dot.progress { border-color: var(--eom); }
-.planBox { position: relative; background: white; border: 1px solid var(--line); min-height: 220px; }
+.planBox { position: relative; background: white; border: 1px solid var(--line); min-height: 220px; display: flex; justify-content: center; }
 .planBoxAdding { cursor: crosshair; }
-.planBox img { width: 100%; display: block; }
+.planImage { position: relative; max-width: 100%; line-height: 0; }
+.planBox img, .planImage img { width: auto; max-width: 100%; height: auto; display: block; }
 .planEmpty { min-height: 220px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 .pin {
   position: absolute;

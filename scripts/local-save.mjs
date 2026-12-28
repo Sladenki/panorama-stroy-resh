@@ -118,6 +118,27 @@ async function handlePost(req, res) {
     return;
   }
 
+  const count = Number(fields.fileCount || 0);
+  if (count > 120) {
+    deny(res, "Слишком много файлов за один раз.");
+    return;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const relative = String(fields[`path_${i}`] || "");
+    const body = files[`file_${i}`];
+    if (!body) {
+      deny(res, `Не пришёл файл ${relative}`);
+      return;
+    }
+    const target = allowedPath(relative);
+    if (!target) {
+      deny(res, `Недопустимый путь файла: ${relative}`);
+      return;
+    }
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, body);
+  }
+
   const projectList = [];
   for (const project of projects) {
     if (!project || typeof project !== "object") {
@@ -145,27 +166,6 @@ async function handlePost(req, res) {
     return;
   }
   await putFile(indexTarget, Buffer.from(JSON.stringify(index, null, 2), "utf8"));
-
-  const count = Number(fields.fileCount || 0);
-  if (count > 120) {
-    deny(res, "Слишком много файлов за один раз.");
-    return;
-  }
-  for (let i = 0; i < count; i += 1) {
-    const relative = String(fields[`path_${i}`] || "");
-    const body = files[`file_${i}`];
-    if (!body) {
-      deny(res, `Не пришёл файл ${relative}`);
-      return;
-    }
-    const target = allowedPath(relative);
-    if (!target) {
-      deny(res, `Недопустимый путь файла: ${relative}`);
-      return;
-    }
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, body);
-  }
 
   await fs.mkdir(path.dirname(stampPath), { recursive: true });
   await fs.writeFile(stampPath, String(Math.max(stamp, previous)));

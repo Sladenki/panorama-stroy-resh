@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PanoramaWorkspace } from "@/features/panorama";
 import { fetchPublishedCatalog, findRoom, loadAllMedia, readDraft } from "@/lib/data";
-import { projectLayers } from "@/lib/layers";
+import { roomLayers } from "@/lib/layers";
 import { readQuery } from "@/lib/query";
 import type { LayerId, Project } from "@/lib/types";
 
@@ -39,7 +39,8 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
         if (cancelled || !nextProject) return;
 
         setProject(nextProject);
-        if (requested && projectLayers(nextProject).some((item) => item.id === requested)) {
+        const foundRoom = nextProject.rooms.find((item) => item.id === roomId) || nextProject.rooms[0];
+        if (requested && roomLayers(nextProject, foundRoom).some((item) => item.id === requested)) {
           setLayer(requested);
         }
 
@@ -76,7 +77,7 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
     return (
       <main style={{ padding: 24 }}>
         <h1>Помещение не найдено</h1>
-        <p>В опубликованных JSON нет идентификатора {roomId}. Проверьте файл в каталоге data/spaces и список в data/index.json.</p>
+        <p>Откройте панораму по QR-коду нужного помещения.</p>
         <Link href="/">На главную</Link>
       </main>
     );

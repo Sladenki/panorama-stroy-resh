@@ -28,9 +28,6 @@ export function ErrorFallback({
           <Link href="/" className={styles.secondary}>
             На главную
           </Link>
-          <Link href="/admin/" className={styles.secondary}>
-            Рабочее место
-          </Link>
         </>
       )}
     />

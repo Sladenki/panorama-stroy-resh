@@ -35,6 +35,7 @@ export type Capture = {
   label: string;
   src?: string;
   procedural?: "hall" | "stairs";
+  order?: number;
 };
 
 export type PanoramaPoint = {
@@ -58,6 +59,7 @@ export type Room = {
   floorId: string;
   planX: number;
   planY: number;
+  layers?: ProjectLayer[];
   points: PanoramaPoint[];
   images: RoomImage[];
 };

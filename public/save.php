@@ -43,19 +43,43 @@ function deny(string $message, int $status = 400): void
     exit;
 }
 
-function writePath(string $root, string $relative): string|false
+function normalizeRelative(string $relative): string
 {
-    $relative = '/' . ltrim(str_replace('\\', '/', $relative), '/');
-    if (str_contains($relative, '..') || str_contains($relative, '//')) {
-        return false;
+    $relative = str_replace('\\', '/', $relative);
+    if (str_contains($relative, '%')) {
+        $relative = rawurldecode($relative);
+        $relative = str_replace('\\', '/', $relative);
     }
-    $allowed = $relative === '/data/index.json';
+    return '/' . ltrim($relative, '/');
+}
+
+function allowedRelative(string $relative): bool
+{
+    if ($relative === '/data/index.json') {
+        return true;
+    }
     foreach (['/data/spaces/', '/panoramas/', '/images/', '/plans/', '/documents/'] as $prefix) {
         if (str_starts_with($relative, $prefix)) {
-            $allowed = true;
+            return true;
         }
     }
-    if (!$allowed) {
+    return false;
+}
+
+function insideRoot(string $rootReal, string $path): bool
+{
+    $root = rtrim(str_replace('\\', '/', $rootReal), '/');
+    $normalized = rtrim(str_replace('\\', '/', $path), '/');
+    return $normalized === $root || str_starts_with($normalized . '/', $root . '/');
+}
+
+function writePath(string $root, string $relative): string|false
+{
+    $relative = normalizeRelative($relative);
+    if ($relative === '/' || str_contains($relative, '..') || str_contains($relative, '//') || str_contains($relative, "\0")) {
+        return false;
+    }
+    if (!allowedRelative($relative)) {
         return false;
     }
     $isJson = $relative === '/data/index.json' || str_starts_with($relative, '/data/spaces/');
@@ -69,16 +93,24 @@ function writePath(string $root, string $relative): string|false
     if ($rootReal === false) {
         return false;
     }
-    $target = $rootReal . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-    $parent = dirname($target);
+    $target = rtrim(str_replace('\\', '/', $rootReal), '/') . $relative;
+    $targetFs = str_replace('/', DIRECTORY_SEPARATOR, $target);
+    $parent = dirname($targetFs);
     if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
         return false;
     }
+    @chmod($parent, 0775);
     $parentReal = realpath($parent);
-    if ($parentReal === false || !str_starts_with($parentReal, $rootReal)) {
+    if ($parentReal !== false) {
+        if (!insideRoot($rootReal, $parentReal)) {
+            return false;
+        }
+        return $parentReal . DIRECTORY_SEPARATOR . basename($targetFs);
+    }
+    if (!insideRoot($rootReal, $parent)) {
         return false;
     }
-    return $target;
+    return $targetFs;
 }
 
 function putFile(string $path, string $contents): bool
@@ -98,6 +130,9 @@ if (!is_array($projects) || !is_array($index)) {
 
 $lockPath = __DIR__ . '/data/.save-lock';
 $stampPath = __DIR__ . '/data/.save-stamp';
+if (!is_dir(__DIR__ . '/data') && !mkdir(__DIR__ . '/data', 0775, true) && !is_dir(__DIR__ . '/data')) {
+    deny('Не удалось открыть запись на хостинге.');
+}
 $lock = fopen($lockPath, 'c');
 if ($lock === false) {
     deny('Не удалось открыть запись на хостинге.');
@@ -111,6 +146,28 @@ if ($stamp !== 0 && $stamp < $previous) {
     http_response_code(409);
     echo json_encode(['ok' => false, 'stale' => true, 'error' => 'На сайт уже записана более новая версия.'], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+$count = (int) ($_POST['fileCount'] ?? 0);
+if ($count > 120) {
+    deny('Слишком много файлов за один раз.');
+}
+for ($i = 0; $i < $count; $i++) {
+    $relative = (string) ($_POST['path_' . $i] ?? '');
+    $upload = $_FILES['file_' . $i] ?? null;
+    if (!is_array($upload)) {
+        deny('Не пришёл файл ' . $relative);
+    }
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        deny('Хостинг не принял файл. Часто это лимит размера панорамы в настройках PHP.');
+    }
+    $target = writePath(__DIR__, $relative);
+    if ($target === false) {
+        deny('Не удалось сохранить файл по пути: ' . normalizeRelative($relative));
+    }
+    if (!move_uploaded_file((string) $upload['tmp_name'], $target)) {
+        deny('Не удалось положить файл на хостинг: ' . $relative);
+    }
 }
 
 $projectList = [];
@@ -133,28 +190,6 @@ $index['projects'] = $projectList;
 $indexTarget = writePath(__DIR__, '/data/index.json');
 if ($indexTarget === false || !putFile($indexTarget, json_encode($index, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT))) {
     deny('Не удалось записать список объектов.');
-}
-
-$count = (int) ($_POST['fileCount'] ?? 0);
-if ($count > 120) {
-    deny('Слишком много файлов за один раз.');
-}
-for ($i = 0; $i < $count; $i++) {
-    $relative = (string) ($_POST['path_' . $i] ?? '');
-    $upload = $_FILES['file_' . $i] ?? null;
-    if (!is_array($upload)) {
-        deny('Не пришёл файл ' . $relative);
-    }
-    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        deny('Хостинг не принял файл. Часто это лимит размера панорамы в настройках PHP.');
-    }
-    $target = writePath(__DIR__, $relative);
-    if ($target === false) {
-        deny('Недопустимый путь файла: ' . $relative);
-    }
-    if (!move_uploaded_file((string) $upload['tmp_name'], $target)) {
-        deny('Не удалось положить файл на хостинг: ' . $relative);
-    }
 }
 
 file_put_contents($stampPath, (string) max($stamp, $previous));

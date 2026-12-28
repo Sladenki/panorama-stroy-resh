@@ -7,7 +7,7 @@ import { useCatalog } from "@/features/catalog";
 import { annotationCount, formatRuDate, latestCapture, layerState, listCaptures, patchProject } from "@/lib/project";
 import { readQuery } from "@/lib/query";
 import { makeRoom } from "@/lib/rooms";
-import { projectLayers } from "@/lib/layers";
+import { objectLayers, roomLayers } from "@/lib/layers";
 import { STATUS_LABEL, type Project } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
@@ -88,7 +88,7 @@ export function ObjectScreen() {
                 <tr>
                   <th>№</th>
                   <th>Помещение</th>
-                  {projectLayers(project).map((layer) => <th key={layer.id}>{layer.short}</th>)}
+                  {objectLayers(project).map((layer) => <th key={layer.id}>{layer.short}</th>)}
                   <th>Панорама</th>
                   <th>Элементов</th>
                 </tr>
@@ -100,7 +100,10 @@ export function ObjectScreen() {
                     <tr key={room.id}>
                       <td><span className={styles.num}>{room.num}</span></td>
                       <td><Link href={`/admin/editor/?project=${project.id}&room=${room.id}`}>{room.title}</Link><span className={styles.sub}>{room.id}</span></td>
-                      {projectLayers(project).map((layer) => <td key={layer.id}><i className={`${styles.dot} ${styles[layerState(room, layer.id)]}`} title={layer.name} /></td>)}
+                      {objectLayers(project).map((layer) => {
+                        const own = roomLayers(project, room).some((item) => item.id === layer.id);
+                        return <td key={layer.id}>{own ? <i className={`${styles.dot} ${styles[layerState(room, layer.id)]}`} title={layer.name} /> : <span className={styles.note}>—</span>}</td>;
+                      })}
                       <td>{capture ? `${capture.label}${capture.time ? ` · ${capture.time}` : ""}` : <span className={styles.status + " " + styles.review}>нет фото</span>}</td>
                       <td>{annotationCount(room)}</td>
                     </tr>
@@ -202,22 +205,27 @@ function PlanCard({
       className={`${styles.planBox} ${adding ? styles.planBoxAdding : ""}`}
       onClick={(event) => {
         if (!adding || !plan || !onAddRoom) return;
-        const rect = event.currentTarget.getBoundingClientRect();
+        const image = event.currentTarget.querySelector("img");
+        const rect = (image || event.currentTarget).getBoundingClientRect();
         onAddRoom(((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100);
       }}
     >
-      {plan ? <img src={preview || plan} alt={floorTitle} /> : <div className={styles.planEmpty}>Сначала загрузите чертёж</div>}
-      {rooms.map((room) => (
-        <Link
-          key={room.id}
-          href={`/admin/editor/?project=${projectId}&room=${room.id}`}
-          className={styles.pin}
-          style={{ left: `${room.planX}%`, top: `${room.planY}%` }}
-          onClick={(event) => { if (adding) event.preventDefault(); event.stopPropagation(); }}
-        >
-          {room.num}
-        </Link>
-      ))}
+      {plan ? (
+        <div className={styles.planImage}>
+          <img src={preview || plan} alt={floorTitle} />
+          {rooms.map((room) => (
+            <Link
+              key={room.id}
+              href={`/admin/editor/?project=${projectId}&room=${room.id}`}
+              className={styles.pin}
+              style={{ left: `${room.planX}%`, top: `${room.planY}%` }}
+              onClick={(event) => { if (adding) event.preventDefault(); event.stopPropagation(); }}
+            >
+              {room.num}
+            </Link>
+          ))}
+        </div>
+      ) : <div className={styles.planEmpty}>Сначала загрузите чертёж</div>}
     </div>
   );
 }

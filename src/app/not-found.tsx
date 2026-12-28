@@ -39,16 +39,11 @@ export default function NotFound() {
     <StatusScreen
       code="404"
       title="Страница не найдена"
-      description="Такого адреса нет. Проверьте ссылку или вернитесь к объектам и панорамам."
+      description="Такого адреса нет. Откройте панораму по QR-коду помещения."
       actions={(
-        <>
-          <Link href="/" className={styles.primary}>
-            На главную
-          </Link>
-          <Link href="/admin/" className={styles.secondary}>
-            Рабочее место
-          </Link>
-        </>
+        <Link href="/" className={styles.primary}>
+          На главную
+        </Link>
       )}
     />
   );

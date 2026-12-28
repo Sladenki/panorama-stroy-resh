@@ -9,7 +9,11 @@ import {
   todayIso,
   uniqueCaptureDates,
   listRoomShots,
+  reorderRoomShots,
+  removeRoomCapture,
+  removeRoomCapturesOnDate,
   roomShotsOnDate,
+  shotKey,
   isDeskProject,
   isProjectShape,
   isPublicProject,
@@ -122,6 +126,20 @@ describe("project contracts", () => {
     });
     expect(listRoomShots(room)).toHaveLength(2);
     expect(roomShotsOnDate(room, "2026-01-02")).toHaveLength(2);
+  });
+
+  it("reorders and deletes room shots", () => {
+    const room = sample().rooms[0];
+    room.points[0].captures.push({ id: "2026-01-02-2", date: "2026-01-02", label: "02.01.2026", src: "/panoramas/b.jpg" });
+    room.points[0].annotations[0].captureId = "2026-01-02-1";
+    reorderRoomShots(room, [shotKey("p1", "2026-01-02-2"), shotKey("p1", "2026-01-02-1")]);
+    expect(listRoomShots(room).map((item) => item.capture.id)).toEqual(["2026-01-02-2", "2026-01-02-1"]);
+    removeRoomCapture(room, "p1", "2026-01-02-1");
+    expect(listRoomShots(room).map((item) => item.capture.id)).toEqual(["2026-01-02-2"]);
+    expect(room.points[0].annotations).toHaveLength(0);
+    room.points[0].captures.push({ id: "2026-02-01-1", date: "2026-02-01", label: "01.02.2026", src: "/panoramas/c.jpg" });
+    removeRoomCapturesOnDate(room, "2026-01-02");
+    expect(listRoomShots(room).map((item) => item.capture.id)).toEqual(["2026-02-01-1"]);
   });
 
   it("lists unique capture dates newest first", () => {

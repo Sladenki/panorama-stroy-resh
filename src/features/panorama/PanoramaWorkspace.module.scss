@@ -416,9 +416,28 @@
 .plan header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .plan header strong, .planHere { display: block; }
 .planHere { margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--brand); }
-.planStage { position: relative; background: white; border: 1px solid var(--line); min-height: 120px; overflow: visible; }
-.planStage img, .planEmpty { width: 100%; display: block; max-height: 240px; object-fit: contain; }
-.planEmpty { min-height: 140px; display: grid; place-items: center; color: var(--muted); }
+.planStage { position: relative; background: white; border: 1px solid var(--line); min-height: 120px; overflow: visible; display: flex; justify-content: center; }
+.planImage { position: relative; max-width: 100%; line-height: 0; }
+.planImage img, .planEmpty { width: auto; max-width: 100%; height: auto; display: block; max-height: 240px; }
+.planLarge .planImage img { max-height: 420px; }
+.planEmpty { min-height: 140px; min-width: 180px; display: grid; place-items: center; color: var(--muted); line-height: 1.3; }
+.shotTools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}
+.shotTools button {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.shotTools button:disabled { opacity: 0.4; }
+.shotThumb[draggable="true"], .shotThumbOn[draggable="true"] { cursor: grab; }
 .plan .pin {
   position: absolute;
   z-index: 1;
@@ -810,7 +829,7 @@
     max-height: min(42dvh, 300px);
     overflow: auto;
   }
-  .viewer .planStage img,
+  .viewer .planImage img,
   .viewer .planEmpty { max-height: 28dvh; }
   .viewer .photoFab { bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); }
 }

@@ -42,9 +42,52 @@ export function uniqueCaptureDates(captures: Capture[]): string[] {
 
 export type RoomShot = { pointId: string; capture: Capture };
 
+export function shotKey(pointId: string, captureId: string) {
+  return `${pointId}:${captureId}`;
+}
+
 export function listRoomShots(room: Room | null | undefined): RoomShot[] {
   if (!room) return [];
-  return room.points.flatMap((point) => point.captures.map((capture) => ({ pointId: point.id, capture })));
+  const shots = room.points.flatMap((point) => point.captures.map((capture) => ({ pointId: point.id, capture })));
+  return shots
+    .map((shot, index) => ({ shot, index }))
+    .sort((a, b) => {
+      const left = a.shot.capture.order;
+      const right = b.shot.capture.order;
+      if (left == null && right == null) return a.index - b.index;
+      return (left ?? Number.MAX_SAFE_INTEGER) - (right ?? Number.MAX_SAFE_INTEGER) || a.index - b.index;
+    })
+    .map((item) => item.shot);
+}
+
+export function nextShotOrder(room: Room | null | undefined) {
+  const orders = listRoomShots(room).map((item) => item.capture.order).filter((value): value is number => value != null);
+  return (orders.length ? Math.max(...orders) : listRoomShots(room).length) + 1;
+}
+
+export function reorderRoomShots(room: Room, keys: string[]) {
+  const rank = new Map(keys.map((key, index) => [key, index]));
+  for (const point of room.points) {
+    for (const capture of point.captures) {
+      const next = rank.get(shotKey(point.id, capture.id));
+      if (next != null) capture.order = next;
+    }
+  }
+}
+
+export function removeRoomCapture(room: Room, pointId: string, captureId: string) {
+  const point = room.points.find((item) => item.id === pointId);
+  if (!point) return;
+  point.captures = point.captures.filter((item) => item.id !== captureId);
+  point.annotations = point.annotations.filter((item) => item.captureId !== captureId);
+}
+
+export function removeRoomCapturesOnDate(room: Room, date: string) {
+  for (const point of room.points) {
+    const removed = new Set(point.captures.filter((item) => item.date === date).map((item) => item.id));
+    point.captures = point.captures.filter((item) => item.date !== date);
+    point.annotations = point.annotations.filter((item) => !item.captureId || !removed.has(item.captureId));
+  }
 }
 
 export function roomShotsOnDate(room: Room | null | undefined, date: string): RoomShot[] {
