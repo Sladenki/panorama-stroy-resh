@@ -1,6 +1,7 @@
 .workspace {
   position: relative;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--canvas);
@@ -227,7 +228,7 @@
 .layerSwitchOn::after { transform: translateX(16px); }
 .layerRow i, .elementGroupHead i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 
-.stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; container-type: inline-size; overflow: hidden; }
+.stage { position: relative; flex: 1; min-width: 0; background: #d7ddd8; container-type: inline-size; overflow: hidden; touch-action: none; }
 .mount, .overlay, .markers { position: absolute; inset: 0; }
 .overlay, .markers { pointer-events: none; z-index: 2; overflow: hidden; }
 .mount { z-index: 0; overflow: hidden; }
@@ -757,4 +758,59 @@
   .lock, .lockOn { width: auto; min-width: 180px; }
   .plan { bottom: 64px; }
   .shotSlider { max-width: calc(100% - 24px); }
+}
+
+@media (max-width: 720px) {
+  .viewer {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .viewer .top {
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+    gap: 8px;
+  }
+  .viewer .brand { min-width: 0; }
+  .viewer .brand small { display: none; }
+  .viewer .viewerTitle {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .viewer .topActions { margin-left: 0; flex: none; }
+  .viewer .quiet { min-height: 36px; padding: 0 8px; }
+  .viewer .dates { top: 8px; left: 8px; right: 8px; }
+  .viewer .zoom,
+  .viewer .planShow { bottom: max(10px, env(safe-area-inset-bottom)); }
+  .viewer .viewerLayers {
+    left: 8px;
+    right: auto;
+    width: max-content;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    max-width: calc(100% - 16px);
+  }
+  .viewer .zoom button,
+  .viewer .viewerLayers button,
+  .viewer .planShow {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+  }
+  .viewer .plan {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: calc(110px + env(safe-area-inset-bottom));
+    max-height: min(42dvh, 300px);
+    overflow: auto;
+  }
+  .viewer .planStage img,
+  .viewer .planEmpty { max-height: 28dvh; }
+  .viewer .photoFab { bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); }
 }

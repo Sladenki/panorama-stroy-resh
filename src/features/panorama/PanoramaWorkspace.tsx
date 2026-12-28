@@ -11,6 +11,7 @@ import { SelectMenu } from "@/components/ui/SelectMenu";
 import { makeRoom } from "@/lib/rooms";
 import { renderOverlay } from "./draw";
 import { proceduralTexture } from "./procedural";
+import { preparePanoramaTexture } from "./texture";
 import styles from "./PanoramaWorkspace.module.scss";
 
 const RADIUS = 500;
@@ -101,6 +102,7 @@ export function PanoramaWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [addingPin, setAddingPin] = useState(false);
   const [planMode, setPlanMode] = useState<"hidden" | "compact" | "large">("compact");
+  const dirtyRef = useRef(true);
   const [photosOpen, setPhotosOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingShots, setPendingShots] = useState<File[] | null>(null);
@@ -145,6 +147,14 @@ export function PanoramaWorkspace({
   propsRef.current = { project, roomId: room?.id || roomId, onProjectChange, mode };
   liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
   void annVersion;
+
+  useEffect(() => {
+    dirtyRef.current = true;
+  }, [annVersion, captureId, visible, gost, isocpeur, fontSize, selectedId, locked, tool, layer, planMode]);
+
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 720px)").matches) setPlanMode("hidden");
+  }, []);
 
   useEffect(() => {
     const next = projectLayers(project);
@@ -246,10 +256,12 @@ export function PanoramaWorkspace({
     const sphere = new THREE.Mesh(geometry, material);
     sphereRef.current = sphere;
     scene.add(sphere);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const mobile = window.matchMedia("(max-width: 720px), (pointer: coarse)").matches;
+    const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance", alpha: false });
+    renderer.setPixelRatio(mobile ? 1 : Math.min(window.devicePixelRatio, 2));
     rendererRef.current = renderer;
     mount.appendChild(renderer.domElement);
+    viewport.style.touchAction = "none";
     const raycaster = new THREE.Raycaster();
     const target = new THREE.Vector3();
     let lon = -90;
@@ -276,7 +288,10 @@ export function PanoramaWorkspace({
         svg.setAttribute("height", String(height));
       }
     };
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      fit();
+      dirtyRef.current = true;
+    });
     observer.observe(mount);
     fit();
 
@@ -363,6 +378,8 @@ export function PanoramaWorkspace({
 
     const loop = () => {
       frame = requestAnimationFrame(loop);
+      if (!dirtyRef.current && !pointing && !dragRef.current && drawRef.current.step === 0) return;
+      dirtyRef.current = false;
       const phi = THREE.MathUtils.degToRad(90 - lat);
       const theta = THREE.MathUtils.degToRad(lon);
       target.set(RADIUS * Math.sin(phi) * Math.cos(theta), RADIUS * Math.cos(phi), RADIUS * Math.sin(phi) * Math.sin(theta));
@@ -421,13 +438,33 @@ export function PanoramaWorkspace({
       return null;
     };
 
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinchStart = 0;
+    let pinchFov = camera.fov;
+    const pinchDistance = () => {
+      const points = [...pointers.values()];
+      if (points.length < 2) return 0;
+      return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    };
+
     const onDown = (event: PointerEvent) => {
       if ((event.target as HTMLElement).closest("button, input, textarea, select, a, .anno-marker")) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      viewport.setPointerCapture?.(event.pointerId);
+      if (pointers.size === 2) {
+        pointing = false;
+        orbiting = false;
+        pinchStart = pinchDistance();
+        pinchFov = camera.fov;
+        dirtyRef.current = true;
+        return;
+      }
       pointing = true;
       startX = event.clientX;
       startY = event.clientY;
       startLon = lon;
       startLat = lat;
+      dirtyRef.current = true;
       const live = liveRef.current;
       const pick = pickEdit(event);
       if (pick) {
@@ -443,7 +480,19 @@ export function PanoramaWorkspace({
       orbiting = event.button === 2 || space || live.mode === "viewer" || live.tool === "orbit";
     };
     const onMove = (event: PointerEvent) => {
+      if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2 && pinchStart > 0) {
+        const next = pinchDistance();
+        if (next > 0) {
+          camera.fov = Math.max(25, Math.min(95, pinchFov * (pinchStart / next)));
+          camera.updateProjectionMatrix();
+          dirtyRef.current = true;
+        }
+        return;
+      }
       const drag = dragRef.current;
+      if (!pointing && !drag && drawRef.current.step === 0) return;
+      dirtyRef.current = true;
       if (drag?.kind === "text") {
         const item = annRef.current.find((entry) => entry.id === drag.id);
         if (item) {
@@ -502,6 +551,9 @@ export function PanoramaWorkspace({
       }
     };
     const onUp = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size < 2) pinchStart = 0;
+      dirtyRef.current = true;
       const press = hotspotPressRef.current;
       hotspotPressRef.current = null;
       if (press && event.button === 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 6) {
@@ -554,11 +606,13 @@ export function PanoramaWorkspace({
     viewport.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     viewport.addEventListener("contextmenu", (event) => event.preventDefault());
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       camera.fov = Math.max(25, Math.min(95, camera.fov + event.deltaY * 0.04));
       camera.updateProjectionMatrix();
+      dirtyRef.current = true;
     };
     viewport.addEventListener("wheel", onWheel, { passive: false });
     const onKey = (event: KeyboardEvent) => {
@@ -598,6 +652,7 @@ export function PanoramaWorkspace({
       viewport.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       viewport.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
@@ -630,11 +685,13 @@ export function PanoramaWorkspace({
         next.dispose();
         return;
       }
-      next.colorSpace = THREE.SRGBColorSpace;
+      const mobile = window.matchMedia("(max-width: 720px), (pointer: coarse)").matches;
+      const ready = preparePanoramaTexture(next, mobile ? 2048 : 4096);
       material.map?.dispose();
-      material.map = next;
+      material.map = ready;
       material.needsUpdate = true;
-      texture = next;
+      texture = ready;
+      dirtyRef.current = true;
       setLoadError(null);
     };
     if (capture.procedural) {
@@ -1113,9 +1170,9 @@ export function PanoramaWorkspace({
             </div>
           )}
           <div className={styles.zoom}>
-            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.max(25, cameraRef.current.fov - 6); cameraRef.current.updateProjectionMatrix(); } }}>+</button>
-            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.min(95, cameraRef.current.fov + 6); cameraRef.current.updateProjectionMatrix(); } }}>−</button>
-            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = 72; cameraRef.current.updateProjectionMatrix(); } }}>Сброс</button>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.max(25, cameraRef.current.fov - 6); cameraRef.current.updateProjectionMatrix(); dirtyRef.current = true; } }}>+</button>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = Math.min(95, cameraRef.current.fov + 6); cameraRef.current.updateProjectionMatrix(); dirtyRef.current = true; } }}>−</button>
+            <button type="button" onClick={() => { if (cameraRef.current) { cameraRef.current.fov = 72; cameraRef.current.updateProjectionMatrix(); dirtyRef.current = true; } }}>Сброс</button>
           </div>
           {mode === "viewer" && (
             <div className={styles.viewerLayers}>

@@ -38,21 +38,26 @@ export function SpaceScreen({ roomId }: { roomId: string }) {
         }
         if (cancelled || !nextProject) return;
 
-        const media = await loadAllMedia();
-        if (cancelled) return;
-        const next: Record<string, string> = {};
-        const urls: string[] = [];
-        for (const [src, file] of media) {
-          const url = URL.createObjectURL(file);
-          next[src] = url;
-          urls.push(url);
-        }
-        urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-        urlsRef.current = urls;
-        setPreviews(next);
         setProject(nextProject);
         if (requested && projectLayers(nextProject).some((item) => item.id === requested)) {
           setLayer(requested);
+        }
+
+        try {
+          const media = await loadAllMedia();
+          if (cancelled) return;
+          const next: Record<string, string> = {};
+          const urls: string[] = [];
+          for (const [src, file] of media) {
+            const url = URL.createObjectURL(file);
+            next[src] = url;
+            urls.push(url);
+          }
+          urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+          urlsRef.current = urls;
+          setPreviews(next);
+        } catch {
+          // Local copies are only needed before the files are on the site.
         }
       } catch (reason: unknown) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Ошибка чтения данных");

@@ -57,15 +57,13 @@ export function SaveBar() {
     );
   }
 
-  return (
-    <div className={`${styles.bar} ${catalog.saveState === "error" ? styles.error : styles.ok}`}>
-      <p>
-        {catalog.saveState === "saving"
-          ? (catalog.hostingLocal ? "Пишем панорамы в папку сайта…" : "Сохраняем на сайт…")
-          : catalog.saveMessage || (catalog.hostingLocal
-            ? "Правки и фото пишутся в папку public — ссылка заказчика берёт файлы оттуда."
-            : "Правки сохраняются на сайт сами.")}
-      </p>
-    </div>
-  );
+  if (catalog.saveState === "error") {
+    return (
+      <div className={`${styles.bar} ${styles.error}`}>
+        <p>{catalog.saveMessage || "Сайт не сохранил изменения."}</p>
+      </div>
+    );
+  }
+
+  return null;
 }
