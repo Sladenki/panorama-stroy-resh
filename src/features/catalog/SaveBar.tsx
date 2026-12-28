@@ -21,20 +21,39 @@ export function SaveBar() {
 
   if (!catalog.hasSaveKey) {
     return (
-      <form
-        className={styles.bar}
-        onSubmit={async (event) => {
-          event.preventDefault();
-          setPending(true);
-          await catalog.rememberSaveKey(key);
-          setPending(false);
-        }}
-      >
-        <p>Введите пароль записи. Его задают один раз при выкладке сайта. Дальше размеры, подписи и новые панорамы сохраняются сами.</p>
-        <input type="password" value={key} autoComplete="current-password" onChange={(event) => setKey(event.target.value)} />
-        <button type="submit" disabled={pending || !key.trim()}>{pending ? "Проверяем…" : "Запомнить"}</button>
-        {catalog.saveState === "error" && <span>{catalog.saveMessage}</span>}
-      </form>
+      <div className={styles.modal}>
+        <form
+          className={styles.dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-key-title"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setPending(true);
+            await catalog.rememberSaveKey(key);
+            setPending(false);
+          }}
+        >
+          <header>
+            <h3 id="save-key-title">Пароль записи</h3>
+          </header>
+          <p>Введите пароль записи. Его задают один раз при выкладке сайта. Дальше размеры, подписи и новые панорамы сохраняются сами.</p>
+          <label className={styles.field}>
+            Пароль
+            <input
+              type="password"
+              value={key}
+              autoComplete="current-password"
+              autoFocus
+              onChange={(event) => setKey(event.target.value)}
+            />
+          </label>
+          {catalog.saveState === "error" && <p className={styles.errorText}>{catalog.saveMessage}</p>}
+          <div className={styles.dialogActions}>
+            <button type="submit" disabled={pending || !key.trim()}>{pending ? "Проверяем…" : "Запомнить"}</button>
+          </div>
+        </form>
+      </div>
     );
   }
 
