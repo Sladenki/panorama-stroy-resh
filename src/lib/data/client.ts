@@ -3,7 +3,8 @@ import { isProjectShape } from "@/lib/project";
 import { isSiteIndex } from "./parse";
 
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
+  const stamp = url.includes("?") ? "&" : "?";
+  const response = await fetch(`${url}${stamp}v=${Date.now()}`, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Не удалось прочитать ${url}`);
   }
