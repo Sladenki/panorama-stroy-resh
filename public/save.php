@@ -73,6 +73,56 @@ function insideRoot(string $rootReal, string $path): bool
     return $normalized === $root || str_starts_with($normalized . '/', $root . '/');
 }
 
+function repairDirectory(string $path): void
+{
+    if (!is_dir($path)) {
+        @chmod($path, 0755);
+    }
+    if (!is_dir($path)) {
+        return;
+    }
+    $perms = @fileperms($path);
+    if ($perms === false || (($perms & 0700) !== 0700)) {
+        @chmod($path, 0755);
+    }
+}
+
+function ensureDirectory(string $rootReal, string $directory): string|false
+{
+    $root = rtrim(str_replace('\\', '/', $rootReal), '/');
+    $normalized = rtrim(str_replace('\\', '/', $directory), '/');
+    if (!insideRoot($rootReal, $normalized)) {
+        return false;
+    }
+    $relative = substr($normalized, strlen($root));
+    $current = $root;
+    $parts = array_values(array_filter(explode('/', trim((string) $relative, '/')), static fn(string $part): bool => $part !== ''));
+    foreach ($parts as $part) {
+        if ($part === '.' || $part === '..') {
+            return false;
+        }
+        $current .= '/' . $part;
+        $fs = str_replace('/', DIRECTORY_SEPARATOR, $current);
+        repairDirectory($fs);
+        if (!is_dir($fs) && !mkdir($fs, 0755) && !is_dir($fs)) {
+            repairDirectory($fs);
+            if (!is_dir($fs)) {
+                return false;
+            }
+        }
+        repairDirectory($fs);
+        $real = realpath($fs);
+        if ($real !== false && !insideRoot($rootReal, $real)) {
+            return false;
+        }
+    }
+    $real = realpath(str_replace('/', DIRECTORY_SEPARATOR, $current));
+    if ($real !== false) {
+        return insideRoot($rootReal, $real) ? $real : false;
+    }
+    return insideRoot($rootReal, $current) ? str_replace('/', DIRECTORY_SEPARATOR, $current) : false;
+}
+
 function writePath(string $root, string $relative): string|false
 {
     $relative = normalizeRelative($relative);
@@ -96,21 +146,11 @@ function writePath(string $root, string $relative): string|false
     $target = rtrim(str_replace('\\', '/', $rootReal), '/') . $relative;
     $targetFs = str_replace('/', DIRECTORY_SEPARATOR, $target);
     $parent = dirname($targetFs);
-    if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
+    $parentReady = ensureDirectory($rootReal, $parent);
+    if ($parentReady === false) {
         return false;
     }
-    @chmod($parent, 0775);
-    $parentReal = realpath($parent);
-    if ($parentReal !== false) {
-        if (!insideRoot($rootReal, $parentReal)) {
-            return false;
-        }
-        return $parentReal . DIRECTORY_SEPARATOR . basename($targetFs);
-    }
-    if (!insideRoot($rootReal, $parent)) {
-        return false;
-    }
-    return $targetFs;
+    return $parentReady . DIRECTORY_SEPARATOR . basename($targetFs);
 }
 
 function putFile(string $path, string $contents): bool

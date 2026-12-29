@@ -917,13 +917,6 @@ export function PanoramaWorkspace({
     });
   }
 
-  function shiftShot(delta: number) {
-    if (!capture || dayIndex < 0) return;
-    const target = dayShots[dayIndex + delta];
-    if (!target || !point) return;
-    moveShot(shotKey(point.id, capture.id), shotKey(target.pointId, target.capture.id));
-  }
-
   function saveShotDate(date: string) {
     if (!room || !point || !capture || !date) return;
     mutateProject((draft) => {
@@ -1172,8 +1165,6 @@ export function PanoramaWorkspace({
             </button>
             {mode === "editor" && capture && (
               <div className={styles.shotTools}>
-                <button type="button" disabled={dayIndex <= 0} onClick={() => shiftShot(-1)}>Раньше</button>
-                <button type="button" disabled={dayIndex < 0 || dayIndex >= dayShots.length - 1} onClick={() => shiftShot(1)}>Позже</button>
                 <button type="button" onClick={() => setShotDateDraft(capture.date)}>Дата фото</button>
                 <button type="button" onClick={() => setPendingShotDelete("photo")}>Удалить фото</button>
                 <button type="button" onClick={() => setPendingShotDelete("shoot")}>Удалить съёмку</button>
