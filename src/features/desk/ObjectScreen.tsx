@@ -11,7 +11,7 @@ import { objectLayers, roomLayers } from "@/lib/layers";
 import { STATUS_LABEL, type Project } from "@/lib/types";
 import { StatusMenu } from "./StatusMenu";
 
-const TABS = ["Обзор", "Помещения", "Планы", "Съёмки", "Акты"] as const;
+const TABS = ["Обзор", "Помещения", "Планы", "Съёмки"] as const;
 
 export function ObjectScreen() {
   const { projects, updateProject, removeProject, rememberFile, previewFor } = useCatalog();
@@ -82,36 +82,34 @@ export function ObjectScreen() {
         project.rooms.length === 0 ? (
           <p className={styles.empty}>Помещений пока нет. Откройте вкладку «Планы», загрузите чертёж и поставьте точку.</p>
         ) : (
-          <div className={styles.card}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>№</th>
-                  <th>Помещение</th>
-                  {objectLayers(project).map((layer) => <th key={layer.id}>{layer.short}</th>)}
-                  <th>Панорама</th>
-                  <th>Элементов</th>
-                </tr>
-              </thead>
-              <tbody>
-                {project.rooms.map((room) => {
-                  const capture = latestCapture(room);
-                  return (
-                    <tr key={room.id}>
-                      <td><span className={styles.num}>{room.num}</span></td>
-                      <td><Link href={`/admin/editor/?project=${project.id}&room=${room.id}`}>{room.title}</Link><span className={styles.sub}>{room.id}</span></td>
-                      {objectLayers(project).map((layer) => {
-                        const own = roomLayers(project, room).some((item) => item.id === layer.id);
-                        return <td key={layer.id}>{own ? <i className={`${styles.dot} ${styles[layerState(room, layer.id)]}`} title={layer.name} /> : <span className={styles.note}>—</span>}</td>;
-                      })}
-                      <td>{capture ? `${capture.label}${capture.time ? ` · ${capture.time}` : ""}` : <span className={styles.status + " " + styles.review}>нет фото</span>}</td>
-                      <td>{annotationCount(room)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>№</th>
+                <th>Помещение</th>
+                {objectLayers(project).map((layer) => <th key={layer.id}>{layer.short}</th>)}
+                <th>Панорама</th>
+                <th>Элементов</th>
+              </tr>
+            </thead>
+            <tbody>
+              {project.rooms.map((room) => {
+                const capture = latestCapture(room);
+                return (
+                  <tr key={room.id}>
+                    <td><span className={styles.num}>{room.num}</span></td>
+                    <td><Link href={`/admin/editor/?project=${project.id}&room=${room.id}`}>{room.title}</Link><span className={styles.sub}>{room.id}</span></td>
+                    {objectLayers(project).map((layer) => {
+                      const own = roomLayers(project, room).some((item) => item.id === layer.id);
+                      return <td key={layer.id}>{own ? <i className={`${styles.dot} ${styles[layerState(room, layer.id)]}`} title={layer.name} /> : <span className={styles.note}>—</span>}</td>;
+                    })}
+                    <td>{capture ? `${capture.label}${capture.time ? ` · ${capture.time}` : ""}` : <span className={styles.status + " " + styles.review}>нет фото</span>}</td>
+                    <td>{annotationCount(room)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )
       )}
       {tab === "Планы" && (
@@ -158,9 +156,6 @@ export function ObjectScreen() {
         </div>
       )}
       {tab === "Съёмки" && <CaptureList projectId={project.id} />}
-      {tab === "Акты" && (
-        <ul>{project.documents.map((doc) => <li key={doc.id}><a href={doc.href}>{doc.title}</a> <span className={styles.note}>{formatRuDate(doc.date)}</span></li>)}</ul>
-      )}
       {confirmDelete && (
         <div className={styles.modal} onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmDelete(false); }}>
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); removeProject(project.id); window.location.href = "/admin/"; }}>
