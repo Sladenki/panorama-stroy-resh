@@ -57,8 +57,8 @@ export function ObjectScreen() {
           <span className={`${styles.status} ${styles[project.status]}`}>{STATUS_LABEL[project.status as keyof typeof STATUS_LABEL] ?? project.status}</span>
         </div>
         <div className={styles.pageActions}>
-          <Link className={styles.quiet} href={`/admin/qr/?project=${project.id}`}>QR-коды</Link>
-          <Link className={styles.primary} href={`/admin/editor/?project=${project.id}&room=${project.rooms[0]?.id || ""}`}>Редактор</Link>
+          <Link className={styles.pageBtn} href={`/admin/qr/?project=${project.id}`}>QR-коды</Link>
+          <Link className={styles.addBtn} href={`/admin/editor/?project=${project.id}&room=${project.rooms[0]?.id || ""}`}>Редактор</Link>
           <button type="button" className={styles.iconBtn} aria-label="Удалить объект" onClick={() => setConfirmDelete(true)}>
             <span className={styles.trashIcon} />
           </button>

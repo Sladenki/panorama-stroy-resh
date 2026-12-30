@@ -78,13 +78,14 @@ export function ObjectsScreen() {
         ))}
       </div>
       {!ready ? <p className={styles.note}>Загрузка…</p> : visible.length === 0 ? <p className={styles.empty}>Показать нечего</p> : (
-      <table className={styles.table}>
+      <table className={`${styles.table} ${styles.objectsTable}`}>
         <thead>
           <tr>
             <th>Объект</th>
             <th>Помещений</th>
             <th>Последняя съёмка</th>
             <th>Статус</th>
+            <th className={styles.rowActionsHead}><span className={styles.srOnly}>Действия</span></th>
           </tr>
         </thead>
         <tbody>
@@ -97,8 +98,10 @@ export function ObjectsScreen() {
               <td>{project.rooms.length}</td>
               <td>{formatRuDate(latestProjectDate(project))}</td>
               <td>
+                <StatusMenu value={project.status} onChange={(status) => setStatus(project, status)} />
+              </td>
+              <td>
                 <div className={styles.rowActions}>
-                  <StatusMenu value={project.status} onChange={(status) => setStatus(project, status)} />
                   <button
                     type="button"
                     className={styles.textBtn}
