@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import type { Annotation, LayerId, MediaType, Project, Room, ToolId } from "@/lib/types";
-import { roomPublicPath } from "@/lib/data";
+import { isDeskSession, roomPublicPath } from "@/lib/data";
 import { allocateLayerId, ensureRoomLayers, layerMeta, nextLayerColor, roomLayers, shortFromName, visibilityMap } from "@/lib/layers";
 import { activePoint, dateFromFileName, formatRuDate, listRoomShots, nextShotOrder, patchProject, removeRoomCapture, removeRoomCapturesOnDate, reorderRoomShots, roomShotsOnDate, shotKey, todayIso, uniqueCaptureDates } from "@/lib/project";
 import { SelectMenu } from "@/components/ui/SelectMenu";
@@ -87,6 +87,7 @@ export function PanoramaWorkspace({
   const [tool, setTool] = useState<ToolId>("orbit");
   const [layer, setLayer] = useState<LayerId>(() => initialLayer || layers[0]?.id || "eom");
   const [visible, setVisible] = useState<Record<LayerId, boolean>>(() => visibilityMap(layers, initialLayer));
+  const [deskSession, setDeskSession] = useState(false);
   const [gost, setGost] = useState(true);
   const [isocpeur, setIsocpeur] = useState(true);
   const [fontSize, setFontSize] = useState(16);
@@ -154,6 +155,10 @@ export function PanoramaWorkspace({
   useEffect(() => {
     projectRef.current = project;
   }, [project]);
+
+  useEffect(() => {
+    setDeskSession(isDeskSession());
+  }, []);
   liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
   void annVersion;
 
@@ -1057,7 +1062,7 @@ export function PanoramaWorkspace({
   return (
     <div className={`${styles.workspace} ${mode === "viewer" ? styles.viewer : ""}`}>
       <header className={styles.top}>
-        <a className={styles.brand} href={mode === "editor" ? "/admin/" : "/"}>
+        <a className={styles.brand} href={mode === "editor" || deskSession ? "/admin/" : "/"}>
           <span className={styles.logo}>360</span>
           <span>
             <strong>Панорама</strong>
@@ -1093,6 +1098,9 @@ export function PanoramaWorkspace({
           )}
           {mode === "editor" && (
             <a className={styles.quiet} href={`/admin/qr/?project=${project.id}&room=${room?.id || ""}`}>QR-код</a>
+          )}
+          {mode === "viewer" && deskSession && (
+            <a className={styles.quiet} href="/admin/">В админку</a>
           )}
         </div>
       </header>

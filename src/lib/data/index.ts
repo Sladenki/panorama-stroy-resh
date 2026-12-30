@@ -19,3 +19,4 @@ export {
 } from "./hosting";
 export { isSiteIndex } from "./parse";
 export { storeMedia, loadAllMedia, deleteMedia, clearMedia } from "./media";
+export { isDeskSession, markDeskSession } from "./desk-session";

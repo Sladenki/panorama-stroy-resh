@@ -10,6 +10,7 @@ import {
   deleteMedia,
   fetchPublishedCatalog,
   loadAllMedia,
+  markDeskSession,
   probeHosting,
   publishCatalog,
   readDraft,
@@ -73,6 +74,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const pushRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
+    markDeskSession();
     saveKeyRef.current = readSaveKey();
     setHasSaveKey(Boolean(saveKeyRef.current));
     probeHosting().then((probe) => {
