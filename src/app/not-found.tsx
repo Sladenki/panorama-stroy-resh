@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { StatusScreen } from "@/components/layout/StatusScreen";
-import styles from "@/components/layout/StatusScreen.module.scss";
+import { NotFoundScreen } from "@/components/layout/NotFoundScreen";
 
 /** Old /space/:id/ links are not prebuilt under output:export — send them to the query viewer. */
 function spaceRedirectTarget(pathname: string) {
@@ -26,25 +24,13 @@ export default function NotFound() {
 
   if (redirecting) {
     return (
-      <StatusScreen
-        code="…"
+      <NotFoundScreen
         title="Открываем панораму"
         description="Переходим по обновлённой ссылке на помещение."
-        actions={<span className={styles.secondary}>Подождите секунду</span>}
+        waiting
       />
     );
   }
 
-  return (
-    <StatusScreen
-      code="404"
-      title="Страница не найдена"
-      description="Такого адреса нет. Откройте панораму по QR-коду помещения."
-      actions={(
-        <Link href="/" className={styles.primary}>
-          На главную
-        </Link>
-      )}
-    />
-  );
+  return <NotFoundScreen />;
 }
