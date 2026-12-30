@@ -41,6 +41,10 @@
   border-radius: 12px;
   background: white;
   box-shadow: 0 16px 36px rgba(23, 36, 30, 0.14);
+  max-height: min(320px, calc(100dvh - 16px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .option {
