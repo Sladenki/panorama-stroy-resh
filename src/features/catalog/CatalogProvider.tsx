@@ -243,9 +243,10 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       persist(projects, next);
     },
     updateProject: (project) => {
-      const next = projects.map((item) => (item.id === project.id ? project : item));
-      const exists = projects.some((item) => item.id === project.id);
-      const withNew = exists ? next : [...projects, project];
+      const current = projectsRef.current;
+      const next = current.map((item) => (item.id === project.id ? project : item));
+      const exists = current.some((item) => item.id === project.id);
+      const withNew = exists ? next : [...current, project];
       setProjects(withNew);
       persist(withNew);
     },

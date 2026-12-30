@@ -128,6 +128,7 @@ export function PanoramaWorkspace({
   const markersRef = useRef<HTMLDivElement>(null);
   const annRef = useRef<Annotation[]>([]);
   const pointIdRef = useRef(pointId);
+  const projectRef = useRef(project);
   const propsRef = useRef({ project, roomId, onProjectChange, mode });
   const liveRef = useRef({ tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode });
   const drawRef = useRef({ step: 0, a: null as THREE.Vector3 | null, b: null as THREE.Vector3 | null });
@@ -149,6 +150,10 @@ export function PanoramaWorkspace({
 
   pointIdRef.current = point?.id || pointId;
   propsRef.current = { project, roomId: room?.id || roomId, onProjectChange, mode };
+
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
   liveRef.current = { tool, layer, visible, gost, isocpeur, fontSize, locked, selectedId, mode };
   void annVersion;
 
@@ -220,11 +225,17 @@ export function PanoramaWorkspace({
     window.setTimeout(() => setToast(null), 2800);
   }
 
+  function publishProject(next: Project) {
+    projectRef.current = next;
+    propsRef.current = { ...propsRef.current, project: next };
+    onProjectChange?.(next);
+  }
+
   function commitAnnotations(nextAnnotations = annRef.current) {
     annRef.current = nextAnnotations;
     const current = propsRef.current;
     if (!current.onProjectChange || current.mode !== "editor") return;
-    current.onProjectChange(patchProject(current.project, (next) => {
+    publishProject(patchProject(projectRef.current, (next) => {
       const targetRoom = next.rooms.find((item) => item.id === current.roomId);
       const targetPoint = targetRoom?.points.find((item) => item.id === pointIdRef.current);
       if (targetPoint) targetPoint.annotations = structuredClone(nextAnnotations);
@@ -234,9 +245,9 @@ export function PanoramaWorkspace({
 
   function mutateProject(change: (draft: Project) => void) {
     if (!onProjectChange) return;
-    onProjectChange(patchProject(project, (draft) => {
+    publishProject(patchProject(projectRef.current, (draft) => {
       const targetRoom = draft.rooms.find((item) => item.id === room?.id);
-      const targetPoint = targetRoom?.points.find((item) => item.id === point?.id);
+      const targetPoint = targetRoom?.points.find((item) => item.id === (pointIdRef.current || point?.id));
       if (targetPoint) targetPoint.annotations = structuredClone(annRef.current);
       change(draft);
     }));
@@ -839,13 +850,13 @@ export function PanoramaWorkspace({
 
   async function addCaptures(files: File[], date: string) {
     if (!room || !onProjectChange || !date || !files.length) return;
-    const host = room.points[0];
+    const host = point || room.points[0];
     if (!host) return;
     const label = formatRuDate(date);
     const added: { id: string; src: string; file: File; pointId: string }[] = [];
     mutateProject((draft) => {
       const targetRoom = draft.rooms.find((item) => item.id === room.id);
-      const target = targetRoom?.points[0];
+      const target = targetRoom?.points.find((item) => item.id === host.id) || targetRoom?.points[0];
       if (!target || !targetRoom) return;
       for (const file of files) {
         const rawExt = file.name.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() || ".jpg";
@@ -865,8 +876,8 @@ export function PanoramaWorkspace({
     try {
       for (const item of added) await onRememberFile?.(item.src, item.file);
       notify(added.length > 1
-        ? `${added.length} съёмки сохранены в этом браузере. На хостинге с PHP файлы уйдут на сайт сами.`
-        : "Съёмка сохранена в этом браузере. На хостинге с PHP файл уйдёт на сайт сам.");
+        ? `${added.length} фото добавлены. Сохранение на сайт идёт само.`
+        : "Фото добавлено. Сохранение на сайт идёт само.");
     } catch {
       notify("Съёмка добавлена, но файл может пропасть после обновления страницы.");
     }
