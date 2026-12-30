@@ -131,11 +131,104 @@
 .tabs { display: flex; gap: 8px; margin: 12px 0; }
 .note, .warn { color: var(--muted); font-size: 12px; }
 .warn { color: #9a3412; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.qrCard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; grid-template-columns: 112px 1fr; gap: 10px; }
-.qrCardOn { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
-.qrMark { display: inline-flex; align-items: center; margin: 4px 0 2px; padding: 0 8px; min-height: 20px; border-radius: 10px; background: var(--brand); color: white; font-size: 11px; font-weight: 700; }
-.qrCard img { width: 112px; height: 112px; }
+.qrPicker { margin-bottom: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.qrCard {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.qrCard:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); }
+.qrCardOn { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand), var(--shadow); }
+.qrPreview {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.qrPreview:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.qrPreview:disabled { cursor: default; }
+.qrPreview img { width: 104px; height: 104px; display: block; }
+.qrScan {
+  width: min(520px, 100%);
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid #d6ded8;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 18px 48px rgba(23, 36, 30, 0.18);
+}
+.qrScan header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.qrScan h3 { margin: 0; font-size: 18px; font-weight: 600; color: #29362f; }
+.qrScan header p { margin: 2px 0 0; font-size: 12px; color: #5e6b63; }
+.qrScanCode {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.qrScanCode img {
+  width: min(420px, 72vw);
+  height: auto;
+  display: block;
+}
+.qrBody { min-width: 0; display: grid; gap: 6px; align-content: start; }
+.qrBody strong { font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--ink); }
+.qrMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qrId {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+}
+.qrCardOn .qrId { background: var(--surface); }
+.qrMark { display: inline-flex; align-items: center; width: fit-content; padding: 0 8px; min-height: 20px; border-radius: 10px; background: var(--brand); color: white; font-size: 11px; font-weight: 700; }
+.qrUrl {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qrActions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+.qrActions button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.qrActions button:hover { background: var(--canvas); }
+.qrCopy { grid-column: 1 / -1; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .actions button, .field input, .field select, .field textarea { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; min-height: 32px; padding: 4px 8px; }
 .field { display: grid; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
@@ -255,7 +348,9 @@
   .side { position: relative; min-height: 0; }
   .nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .user { display: none; }
-  .grid, .qrCard, .formGrid { grid-template-columns: 1fr; }
+  .grid, .formGrid { grid-template-columns: 1fr; }
+  .qrCard { grid-template-columns: 1fr; }
+  .qrPreview { margin: 0 auto; }
   .content { padding: 16px; }
   .table { display: block; overflow-x: auto; }
 }

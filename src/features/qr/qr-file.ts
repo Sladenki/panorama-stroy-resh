@@ -26,8 +26,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   if (row) ctx.fillText(row, x, top);
 }
 
-export async function qrDataUrl(text: string) {
-  return QRCode.toDataURL(text, { margin: 1, width: 280, color: { dark: "#18212c", light: "#ffffff" } });
+export async function qrDataUrl(text: string, width = 280) {
+  return QRCode.toDataURL(text, { margin: 1, width, color: { dark: "#18212c", light: "#ffffff" } });
 }
 
 export async function qrSvg(text: string) {
