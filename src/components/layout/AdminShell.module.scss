@@ -12,9 +12,46 @@
 .trashIcon { width: 18px; height: 18px; --icon: url(/icons/trash.svg); }
 .nav a.active { background: var(--brand-soft); color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 var(--brand); }
 .badge { margin-left: auto; background: rgba(190, 18, 60, 0.15); color: var(--danger); border-radius: 9px; min-width: 22px; text-align: center; font-size: 11px; }
-.user { margin-top: auto; border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; align-items: center; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-soft); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
-.theme { margin-left: auto; border: 0; background: transparent; font-size: 16px; }
+.themeBar {
+  margin-top: auto;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.themeBar:hover { background: var(--canvas); }
+.themeSwitch, .themeSwitchOn {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #c5cdc7;
+  transition: background 0.15s ease;
+}
+.themeSwitchOn { background: var(--brand); }
+.themeSwitch::after, .themeSwitchOn::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(23, 36, 30, 0.18);
+  transition: transform 0.15s ease;
+}
+.themeSwitchOn::after { transform: translateX(16px); }
 .main { min-width: 0; }
 .primary { background: var(--action); color: var(--action-ink); border: 0; border-radius: 4px; height: 32px; padding: 0 12px; font-weight: 700; font-size: 12px; }
 .content { padding: 20px 24px 40px; }
@@ -347,7 +384,7 @@
   .shell { grid-template-columns: 1fr; }
   .side { position: relative; min-height: 0; }
   .nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .user { display: none; }
+  .themeBar { margin-top: 0; }
   .grid, .formGrid { grid-template-columns: 1fr; }
   .qrCard { grid-template-columns: 1fr; }
   .qrPreview { margin: 0 auto; }

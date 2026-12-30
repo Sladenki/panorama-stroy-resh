@@ -11,7 +11,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const current = path.endsWith("/") ? path : `${path}/`;
   const { index } = useCatalog();
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const staff = index?.staff;
 
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
@@ -48,10 +47,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className={styles.user}>
-          <span className={styles.avatar}>{staff?.initials || "ПТО"}</span>
-          <button type="button" className={styles.theme} onClick={toggleTheme} aria-label="Тема">{theme === "dark" ? "☀" : "☾"}</button>
-        </div>
+        <button
+          type="button"
+          className={styles.themeBar}
+          role="switch"
+          aria-checked={theme === "dark"}
+          aria-label="Тёмная тема"
+          onClick={toggleTheme}
+        >
+          <span>Тёмная тема</span>
+          <span className={theme === "dark" ? styles.themeSwitchOn : styles.themeSwitch} aria-hidden />
+        </button>
       </aside>
       <section className={styles.main}>
         <div className={styles.content}><SaveBar />{children}</div>
